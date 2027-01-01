@@ -1,0 +1,17 @@
+fn find_person(session: String | NoField, db: Tcp) -> Person | soweb.LoggedOut | StoreError
+  return try person(try soweb.session_user(session, db))
+
+fn find_ai_owner(authorization: String | NoField, db: Tcp) -> Person | soweb.LoggedOut | StoreError
+  return try person(try soweb.ai_user(authorization, db))
+
+// Rola, której aplikacja nie zna, to błędne dane, a nie brak uprawnień.
+fn person(user: soweb.User) -> Person | StoreError
+  return to_json(user) as Person or return BadRow
+
+fn read_command(args: List<String>) -> Command
+  match args
+    [] => return StartServer
+    ["delete-user", email] => return DeleteAccount(email: email)
+    ["user", email, "Viewer"] => return SaveAccount(email: email as soweb.UserEmail or return UnknownCommand, role: Viewer)
+    ["user", email, "Editor"] => return SaveAccount(email: email as soweb.UserEmail or return UnknownCommand, role: Editor)
+    _ => return UnknownCommand

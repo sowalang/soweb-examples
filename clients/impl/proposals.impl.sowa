@@ -1,16 +1,24 @@
 type StoredProposal
   id: ProposalId
   action: String
+  proposed_by: String
+
+type StoredApproval
+  id: ProposalId
+  action: String
+  proposed_by: String
+  approved_by: String
+  approved_at: DateTime
 
 type StoredAction
   action: Action
 
-fn propose(action: Action, db: Tcp) -> Proposal | NoClient | StoreError
+fn propose(action: Action, by: Person, db: Tcp) -> Proposal | NoClient | StoreError
   match action
-    AddClient      => return try save_proposal(action, db)
+    AddClient      => return try save_proposal(action, by, db)
     ChangeClient a => try find_client(a.id, db)
     DeleteClient a => try find_client(a.id, db)
-  return try save_proposal(action, db)
+  return try save_proposal(action, by, db)
 
 fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
   return try read_proposals(try postgres.query(waiting_sql(), [], db))
@@ -18,19 +26,27 @@ fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
 fn find_proposal(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
   return try only_proposal(try postgres.query(proposal_sql(), [id], db))
 
-// Najpierw akcja, potem usunięcie propozycji. Drugie kliknięcie niczego nie zepsuje: NIP jest jeden,
-// zmiana daje to samo, a usuniętego klienta już nie ma.
-fn approve(id: ProposalId, db: Tcp) -> Client | NoProposal | NoClient | NipTaken | StoreError
+// Najpierw akcja, potem zapis, kto ją zatwierdził. Gdy dwie osoby klikną naraz, zostaje pierwsza,
+// a druga akcja niczego nie zepsuje: NIP jest jeden, zmiana daje to samo, a usuniętego klienta już nie ma.
+fn approve(id: ProposalId, by: Approver, db: Tcp) -> Client | NoProposal | NoClient | NipTaken | StoreError
   proposal = try find_proposal(id, db)
   client = try perform(proposal.action, db)
-  try postgres.query(close_sql(), [id], db)
+  try postgres.query(approve_sql(), [id, by.email], db)
   return client
 
-fn reject(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
-  return try only_proposal(try postgres.query(close_sql(), [id], db))
+fn approvals(db: Tcp) -> List<Approval>(len(value) <= 100) | StoreError
+  stored = postgres.json(try postgres.query(approvals_sql(), [], db)) as List<StoredApproval> or return BadRow
+  var approved = []
+  for s in stored
+    saved = s.action as StoredAction or return BadRow
+    approved = approved + [Approval(id: s.id, action: saved.action, proposed_by: s.proposed_by, approved_by: s.approved_by, approved_at: s.approved_at)]
+  return approved
 
-fn save_proposal(action: Action, db: Tcp) -> Proposal | StoreError
-  match try read_proposals(try postgres.query(propose_sql(), [to_json(StoredAction(action: action))], db))
+fn reject(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
+  return try only_proposal(try postgres.query(reject_sql(), [id], db))
+
+fn save_proposal(action: Action, by: Person, db: Tcp) -> Proposal | StoreError
+  match try read_proposals(try postgres.query(propose_sql(), [to_json(StoredAction(action: action)), by.email], db))
     [proposal] => return proposal
     _ => return BadRow
 
@@ -44,17 +60,23 @@ fn read_proposals(rows: postgres.Rows) -> List<Proposal> | StoreError
   var proposals = []
   for s in stored
     saved = s.action as StoredAction or return BadRow
-    proposals = proposals + [Proposal(id: s.id, action: saved.action)]
+    proposals = proposals + [Proposal(id: s.id, action: saved.action, proposed_by: s.proposed_by)]
   return proposals
 
 fn waiting_sql() -> String
-  return "select id, action from proposals order by id limit 100"
+  return "select id, action, proposed_by from proposals where approved_at is null order by id limit 100"
 
 fn proposal_sql() -> String
-  return "select id, action from proposals where id = $1"
+  return "select id, action, proposed_by from proposals where id = $1 and approved_at is null"
 
 fn propose_sql() -> String
-  return "insert into proposals (action) values ($1) returning id, action"
+  return "insert into proposals (action, proposed_by) values ($1, $2) returning id, action, proposed_by"
 
-fn close_sql() -> String
-  return "delete from proposals where id = $1 returning id, action"
+fn approve_sql() -> String
+  return "update proposals set approved_by = $2, approved_at = now() where id = $1 and approved_at is null"
+
+fn reject_sql() -> String
+  return "delete from proposals where id = $1 and approved_at is null returning id, action, proposed_by"
+
+fn approvals_sql() -> String
+  return "select id, action, proposed_by, approved_by, date_trunc('second', approved_at at time zone 'Europe/Warsaw') as approved_at from proposals where approved_at is not null order by proposals.approved_at desc, id desc limit 100"
