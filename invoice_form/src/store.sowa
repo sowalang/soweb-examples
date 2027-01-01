@@ -1,0 +1,26 @@
+desc Wystawione faktury w bazie PostgreSQL. Program ich nie zmienia i nie usuwa.
+
+type StoreError = TcpError | postgres.QueryFailed | BadRow
+type FindError = NoInvoice
+type TableState = TablesReady
+
+type Before = InvoiceId | Newest
+
+type InvoiceList
+  desc Od najnowszej. `has_older` mówi, czy są jeszcze starsze.
+  invoices: List<Invoice>(len(value) <= 50)
+  has_older: Bool
+
+fn create_tables(db: Tcp) -> TablesReady | StoreError
+  desc Tworzy tabele faktur i numerów, jeśli ich nie ma.
+
+fn issue_invoice(data: InvoiceData, form: String, db: Tcp) -> Invoice | StoreError
+  desc
+    Zapisuje fakturę z dzisiejszą datą i następnym numerem w roku, bez dziur i powtórzeń. `form` to klucz
+    formularza: ta sama faktura z tego samego formularza wystawia się raz, także po podwójnym kliknięciu
+    i po ponowieniu, gdy baza zerwała połączenie.
+
+fn find_invoice(id: InvoiceId, db: Tcp) -> Invoice | NoInvoice | StoreError
+
+fn find_invoices(before: Before, db: Tcp) -> InvoiceList | StoreError
+  desc Najwyżej 50 faktur wystawionych przed fakturą `before`.

@@ -1,0 +1,7 @@
+desc Strony z wystawionymi fakturami. Nie mają dostępu do bazy.
+
+fn invoice_page(invoice: Invoice) -> Html
+  property not contains(to_string(invoice_page(invoice)), "<script")
+
+fn list_page(list: InvoiceList) -> Html
+  property not contains(to_string(list_page(list)), "<script")

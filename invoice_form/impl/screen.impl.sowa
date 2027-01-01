@@ -1,32 +1,28 @@
 fn show(screen: Screen) -> Html
-  match screen
-    FormScreen s   => return form_page(s)
-    IssuedScreen s => return issued_page(s)
-
-fn form_page(s: FormScreen) -> Html
   // Enter w polu naciska pierwszy przycisk formularza, więc pierwszy jest ten, który niczego nie zmienia.
   return html"
     <form class="layout" method="get" action="/" autocomplete="off">
       <button class="enter" tabindex="-1" aria-hidden="true">Odśwież</button>
-      <input type="hidden" name="tab" value="{to_string(s.tab)}">
+      <input type="hidden" name="key" value="{screen.key}">
+      <input type="hidden" name="tab" value="{to_string(screen.tab)}">
       <section class="editor">
         <header>
-          <p class="seller">Rowerownia Pod Dębem</p>
+          <p class="seller">Rowerownia Pod Dębem <a href="/invoices">Wystawione faktury</a></p>
           <h1>Nowa faktura</h1>
         </header>
-        {tabs(s)}
-        {panel(BuyerTab, s.tab, buyer(s))}
-        {panel(LinesTab, s.tab, lines_editor(s))}
-        {panel(PaymentTab, s.tab, payment_editor(s))}
-        {footer(s)}
+        {tabs(screen)}
+        {panel(BuyerTab, screen.tab, buyer(screen))}
+        {panel(LinesTab, screen.tab, lines_editor(screen))}
+        {panel(PaymentTab, screen.tab, payment_editor(screen))}
+        {footer(screen)}
       </section>
-      {paper("podgląd", s.client, s.lines, payment_note(s.payment, s.days))}
+      {paper("Faktura", "podgląd", screen.client, items(screen.lines), totals(screen.lines), payment_note(screen.payment, screen.days))}
     </form>
     "
 
 // ---------- zakładki ----------
 
-fn tabs(s: FormScreen) -> Html
+fn tabs(s: Screen) -> Html
   return html"
     <div class="tabs" role="tablist" data-open="{to_string(s.tab)}">
       {tab(BuyerTab, s, client_done(s.client))}
@@ -35,14 +31,14 @@ fn tabs(s: FormScreen) -> Html
     </div>
     "
 
-fn tab(tab: Tab, s: FormScreen, done: Bool) -> Html
+fn tab(tab: Tab, s: Screen, done: Bool) -> Html
   return html"
     <button role="tab" id="tab-{to_string(tab)}" name="go" value="{to_string(tab)}" aria-controls="panel-{to_string(tab)}" aria-selected="{to_string(tab == s.tab)}">
       {tab_name(tab)}{tab_mark(tab, s, done)}
     </button>
     "
 
-fn tab_mark(tab: Tab, s: FormScreen, done: Bool) -> Html
+fn tab_mark(tab: Tab, s: Screen, done: Bool) -> Html
   if tab == LinesTab && done
     return html"<span class='count'>{len(s.lines)}</span>"
   if done
@@ -66,7 +62,7 @@ fn hidden(yes: Bool) -> Html
     return html" hidden"
   return html""
 
-fn footer(s: FormScreen) -> Html
+fn footer(s: Screen) -> Html
   match s.tab
     BuyerTab   => return html"<footer id='next-lines'><button class='main' name='go' value='LinesTab'{autofocus(client_done(s.client))}>Dalej: pozycje</button></footer>"
     LinesTab   => return html"<footer id='next-payment'><button class='main' name='go' value='PaymentTab'>Dalej: płatność</button></footer>"
@@ -82,22 +78,24 @@ fn disabled(yes: Bool) -> Html
     return html" disabled"
   return html""
 
-fn ready(s: FormScreen) -> Bool
-  return client_done(s.client) && total(s.lines) > 0
+fn ready(s: Screen) -> Bool
+  match invoice_data(s)
+    InvoiceData => return true
+    Missing     => return false
 
 fn client_done(client: ChosenClient) -> Bool
   return client != NoClient
 
-fn missing(s: FormScreen) -> Html
-  if not client_done(s.client)
-    return html"<p class='missing'>Wybierz jeszcze nabywcę.</p>"
-  if total(s.lines) == 0
-    return html"<p class='missing'>Dodaj choć jedną pozycję.</p>"
-  return html""
+fn missing(s: Screen) -> Html
+  match invoice_data(s)
+    InvoiceData     => return html""
+    MissingBuyer    => return html"<p class='missing'>Wybierz jeszcze nabywcę.</p>"
+    MissingItems    => return html"<p class='missing'>Dodaj choć jedną pozycję.</p>"
+    WrongQuantity w => return html"<p class='missing'>Popraw ilość: {w.product}.</p>"
 
 // ---------- nabywca ----------
 
-fn buyer(s: FormScreen) -> Html
+fn buyer(s: Screen) -> Html
   match s.client
     NoClient => return client_search(s)
     Client c => return html"
@@ -114,7 +112,7 @@ fn buyer(s: FormScreen) -> Html
       </div>
       "
 
-fn client_search(s: FormScreen) -> Html
+fn client_search(s: Screen) -> Html
   rows = first_clients(s.found, 7).map(c => client_option(c, s.search))
   return html"
     <div class="combo" id="client-combo">
@@ -163,7 +161,7 @@ fn first_clients(clients: List<Client>, count: Int) -> List<Client>
 
 // ---------- pozycje ----------
 
-fn lines_editor(s: FormScreen) -> Html
+fn lines_editor(s: Screen) -> Html
   words = search_words(s.product_search)
   found = first_products(s.products.filter(p => has_words(p.name, words)), 7)
   rows = found.map(p => product_option(p, s.product_search))
@@ -244,7 +242,7 @@ fn icon(category: Category) -> Html
 
 // ---------- płatność ----------
 
-fn payment_editor(s: FormScreen) -> Html
+fn payment_editor(s: Screen) -> Html
   return html"
     <fieldset class="cards">
       <legend>Sposób zapłaty</legend>
@@ -270,74 +268,6 @@ fn checked(yes: Bool) -> Html
   if yes
     return html" checked"
   return html""
-
-// ---------- podgląd faktury ----------
-
-fn paper(status: String, client: ChosenClient, lines: List<Line>, payment: String) -> Html
-  rows = lines.map(l => html"
-    <tr id="paper-{l.product.id}"><td>{l.product.name}</td><td>{amount(l.quantity)} {l.product.unit}</td><td>{money(l.product.price * amount(l.quantity))}</td></tr>
-    ")
-  return html"
-    <aside class="paper" aria-label="Faktura: {status}">
-      <div class="paper-head">
-        <p>Faktura</p>
-        <span>{status}</span>
-      </div>
-      <div class="sides">
-        <div><h2>Sprzedawca</h2><p><strong>Rowerownia Pod Dębem</strong><br>Rowerowa 7, Toruń<br>NIP 000-00-00-000</p></div>
-        <div><h2>Nabywca</h2>{paper_client(client)}</div>
-      </div>
-      <table>
-        <thead><tr><th>Nazwa</th><th>Ilość</th><th>Netto</th></tr></thead>
-        <tbody>{rows}</tbody>
-      </table>
-      <dl>
-        <div><dt>Netto</dt><dd>{money(net(lines))}</dd></div>
-        <div><dt>VAT 23%</dt><dd>{money(vat(lines))}</dd></div>
-        <div class="sum"><dt>Do zapłaty</dt><dd>{money(total(lines))}</dd></div>
-      </dl>
-      <p class="payment">{payment}</p>
-    </aside>
-    "
-
-fn paper_client(client: ChosenClient) -> Html
-  match client
-    Client c => return html"<p id='paper-client'><strong>{c.name}</strong><br>{c.street}, {c.city}<br>NIP {c.nip}</p>"
-    NoClient => return html"<div class='blank'><i></i><i></i><i></i></div>"
-
-fn issued_page(s: IssuedScreen) -> Html
-  return html"
-    <div class="layout issued">
-      <section class="editor">
-        <svg class="done" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M15 25l6.5 6.5L34 18"/></svg>
-        <h1>Faktura jest gotowa</h1>
-        <p>To przykład, więc nigdzie się nie zapisała.</p>
-        {pdf_form(s)}
-        <p><a href="/">Wystaw następną</a></p>
-      </section>
-      {paper("wystawiona", s.client, s.lines, payment_note(s.payment, s.days))}
-    </div>
-    "
-
-// Nic nie jest zapisane, więc pytanie o PDF niesie całą fakturę w tych samych polach co formularz.
-fn pdf_form(s: IssuedScreen) -> Html
-  var i = -1
-  var fields = []
-  for l in s.lines
-    i = i + 1
-    fields = fields + [html"
-      <input type="hidden" name="lines[{i}].product" value="{l.product.id}">
-      <input type="hidden" name="lines[{i}].quantity" value="{l.quantity}">
-      "]
-  return html"
-    <form method="get" action="/invoice.pdf" target="_blank">
-      <input type="hidden" name="client" value="{s.client.id}">
-      {fields}
-      <input type="hidden" name="payment" value="{to_string(s.payment)}">
-      <input type="hidden" name="days" value="{s.days}">
-      <button class="main">Otwórz PDF</button>
-    </form>
-    "
 
 // ---------- teksty ----------
 

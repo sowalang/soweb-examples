@@ -31,21 +31,23 @@ type Line
   product: Product
   quantity: String
 
-type Screen = FormScreen(
-    tab: Tab,
-    client: ChosenClient,
-    search: String,
-    found: List<Client>,
-    found_count: Int,
-    lines: List<Line>,
-    product_search: String,
-    products: List<Product>,
-    payment: Payment,
-    days: Int)
-  | IssuedScreen(client: Client, lines: List<Line>, payment: Payment, days: Int)
+type Days = Int(value >= 0 && value <= 365)
+
+type Screen
   desc
-    `found` to najwyżej 150 pierwszych firm, które pasują do `search`, a `found_count` mówi, ile ich
-    jest wszystkich.
+    `key` to losowy klucz formularza, zob. {issue_invoice}. `found` to najwyżej 150 pierwszych firm, które
+    pasują do `search`, a `found_count` mówi, ile ich jest wszystkich.
+  key: String
+  tab: Tab
+  client: ChosenClient
+  search: String
+  found: List<Client>
+  found_count: Int
+  lines: List<Line>
+  product_search: String
+  products: List<Product>
+  payment: Payment
+  days: Days
 
 fn show(screen: Screen) -> Html
   property not contains(to_string(show(screen)), "<script")

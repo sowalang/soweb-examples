@@ -1,39 +1,94 @@
-fn main(web: Server)
-  catalog = Catalog(clients: all_clients(), products: all_products())
-  web.serve(request => handle(request, catalog))
+type ListQuery
+  before: InvoiceId | NoField
 
-fn handle(request: Request, catalog: Catalog) -> Response
-  match request.method, request.path
-    Get, "/"            => return Ok(body: page(load(request.query, catalog)))
-    Post, "/issue"      => return Ok(body: page(issue(load(request.body, catalog))))
-    Get, "/invoice.pdf" => return invoice_file(issue(load(request.query, catalog)))
-    _                   => return NotFound(body: html"Nie ma takiej strony.")
+fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
+  match create_tables(db)
+    TablesReady =>
+      catalog = Catalog(clients: all_clients(), products: all_products())
+      web.serve(request => handle(request, catalog, db, random, terminal))
+    StoreError e =>
+      terminal.write_error(reason(e) + "\n")
+      terminal.exit(1)
 
-fn invoice_file(screen: Screen) -> Response
-  invoice = screen as IssuedScreen or return NotFound(body: html"Ta faktura nie ma nabywcy albo pozycji.")
-  content = pdf.render(invoice_document(invoice)) as Bytes or return InternalServerError(body: html"Nie udało się zrobić pliku PDF.")
-  return Ok(body: File(name: "faktura.pdf", content: content))
+fn handle(request: Request, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  match request.method, segments(request.path)
+    Get,  []                      => return Ok(body: form_page(with_key(load(request.query, catalog), random)))
+    Post, ["issue"]               => return issue(request.body, catalog, db, random, terminal)
+    Get,  ["invoices"]            => return get_list(request.query, db, terminal)
+    Get,  ["invoices", id]        => return get_invoice(id, db, terminal)
+    Get,  ["invoices", id, "pdf"] => return get_file(id, db, terminal)
+    _ => return not_found()
 
-// Niepełna faktura wraca do formularza.
-fn issue(screen: Screen) -> Screen
-  match screen
-    IssuedScreen s => return s
-    FormScreen s =>
-      client = s.client as Client or return s
-      if total(s.lines) == 0
-        return s
-      return IssuedScreen(client: client, lines: s.lines, payment: s.payment, days: s.days)
+fn with_key(screen: Screen, random: Random) -> Screen
+  if screen.key == ""
+    return screen with key: random.token()
+  return screen
 
-fn page(screen: Screen) -> Html
+// Po zapisie jest przekierowanie, więc odświeżenie strony niczego nie wystawi.
+fn issue(body: String, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  screen = with_key(load(body, catalog), random)
+  data = invoice_data(screen) as InvoiceData or return Ok(body: form_page(screen))
+  match issue_invoice(data, screen.key, db)
+    Invoice i    => return Redirect(to: "/invoices/" + to_string(i.id))
+    StoreError e => return broken(e, "Cofnij i naciśnij „Wystaw fakturę” jeszcze raz. Nawet gdyby ta faktura już się zapisała, nie wystawi się drugi raz.", terminal)
+
+fn get_list(query: String, db: Tcp, terminal: Terminal) -> Response
+  asked = query as ListQuery or return not_found()
+  match find_invoices(asked.before as InvoiceId or Newest, db)
+    InvoiceList list => return Ok(body: page("Faktury", list_page(list)))
+    StoreError e     => return broken(e, "Spróbuj za chwilę.", terminal)
+
+fn get_invoice(text: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as InvoiceId or return not_found()
+  match find_invoice(id, db)
+    Invoice i    => return Ok(body: page("Faktura " + i.number, invoice_page(i)))
+    NoInvoice    => return not_found()
+    StoreError e => return broken(e, "Spróbuj za chwilę.", terminal)
+
+fn get_file(text: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as InvoiceId or return not_found()
+  match find_invoice(id, db)
+    Invoice i    => return invoice_file(i)
+    NoInvoice    => return not_found()
+    StoreError e => return broken(e, "Spróbuj za chwilę.", terminal)
+
+fn invoice_file(invoice: Invoice) -> Response
+  content = pdf.render(invoice_document(invoice)) as Bytes or return InternalServerError(body: message("Nie udało się zrobić pliku PDF.", ""))
+  return Ok(body: File(name: "Faktura " + join(split(invoice.number, "/"), "-") + ".pdf", content: content))
+
+fn not_found() -> Response
+  return NotFound(body: message("Nie ma takiej strony.", ""))
+
+fn broken(e: StoreError, advice: String, terminal: Terminal) -> Response
+  terminal.write_error(reason(e) + "\n")
+  match e
+    TcpError => return Unavailable(body: message("Baza danych nie odpowiada.", advice))
+    _ => return InternalServerError(body: message("Baza danych nie działa.", advice))
+
+fn reason(e: StoreError) -> String
+  match e
+    TcpError => return "baza nie odpowiada"
+    postgres.QueryFailed q => return "baza odmówiła: " + q.code + " " + q.message
+    BadRow => return "tabela w bazie ma inne kolumny albo błędne dane"
+
+fn message(text: String, advice: String) -> Html
+  return page(text, html"<main class='list'><h1>{text}</h1><p>{advice}</p><nav><a href='/'>Nowa faktura</a> <a href='/invoices'>Wszystkie faktury</a></nav></main>")
+
+fn form_page(screen: Screen) -> Html
+  return page("Nowa faktura", html"
+    <script type="module" src="/meter.js"></script>
+    {soweb.browser_screen(to_json(screen), show(screen), soweb.Scripts(app: "/app.js", soweb: "/soweb.js"))}
+    <output id="meter" aria-live="off"></output>
+    ")
+
+fn page(title: String, content: Html) -> Html
   return html"
     <!doctype html>
     <html lang="pl">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Nowa faktura</title>
+    <title>{title}</title>
     <link rel="stylesheet" href="/style.css">
-    <script type="module" src="/meter.js"></script>
-    {soweb.browser_screen(to_json(screen), show(screen), soweb.Scripts(app: "/app.js", soweb: "/soweb.js"))}
-    <output id="meter" aria-live="off"></output>
+    {content}
     </html>
     "

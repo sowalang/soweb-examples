@@ -11,9 +11,8 @@ fn after(query: String) -> String
 fn browser(before: String, query: String) -> String
   answer = change(load(before, catalog()), query)
   match answer
-    AskServer      => return "AskServer"
-    FormScreen s   => return to_string(show(s))
-    IssuedScreen s => return to_string(show(s))
+    AskServer => return "AskServer"
+    Screen s  => return to_string(show(s))
 
 test Szukanie nie zważa na polskie znaki i kolejność słów
   page = after("search=lodz+ZURAW")
@@ -49,17 +48,6 @@ test Zła ilość zostaje w polu, a na fakturze liczy się jako zero
 test Tekst z pola nie staje się znacznikiem HTML
   contains(after("search=%3Cimg+src%3Dx%3E"), "<img") == false
 
-test Faktury bez nabywcy albo pozycji nie da się wystawić
-  full = "client=114&lines[0].product=11&lines[0].quantity=2&payment=Blik"
-  contains(issued(full), "Faktura jest gotowa") == true
-  contains(issued("lines[0].product=11&lines[0].quantity=2"), "Faktura jest gotowa") == false
-  contains(issued("client=114"), "Faktura jest gotowa") == false
-
-fn issued(body: String) -> String
-  answer = handle(Request(method: Post, path: "/issue", query: "", body: body), catalog()) as Ok or return "błąd"
-  page = answer.body as Html or return "plik"
-  return to_string(page)
-
 test Przycisk „Wystaw fakturę” mówi, czego brakuje
   button = "' disabled>Wystaw fakturę"
   nobody = after("tab=PaymentTab&lines[0].product=11&lines[0].quantity=2")
@@ -68,28 +56,10 @@ test Przycisk „Wystaw fakturę” mówi, czego brakuje
   nothing = after("tab=PaymentTab&client=114")
   contains(nothing, "Dodaj choć jedną pozycję.") == true
   contains(nothing, button) == true
+  wrong = after("tab=PaymentTab&client=114&lines[0].product=11&lines[0].quantity=2&lines[1].product=4&lines[1].quantity=dwa")
+  contains(wrong, "Popraw ilość: " + at(all_products(), 3).name) == true
+  contains(wrong, button) == true
   contains(after("tab=PaymentTab&client=114&lines[0].product=11&lines[0].quantity=2"), button) == false
-
-test Wystawioną fakturę można otworzyć jako PDF
-  full = "client=114&lines[0].product=11&lines[0].quantity=2&payment=Blik"
-  contains(issued(full), "action=\"/invoice.pdf\"") == true
-  file_start(full) == "faktura.pdf %PDF-"
-  file_start("client=114") == "brak"
-  file_start("lines[0].product=11&lines[0].quantity=2") == "brak"
-
-// Nazwa pliku i jego pierwszych pięć bajtów.
-fn file_start(query: String) -> String
-  answer = handle(Request(method: Get, path: "/invoice.pdf", query: query, body: ""), catalog()) as Ok or return "brak"
-  file = answer.body as File or return "strona"
-  start = to_text(slice(file.content, 0, 5)) as String or return "nie tekst"
-  return file.name + " " + start
-
-test Pytanie o PDF niesie wszystkie pozycje
-  page = issued("client=114&lines[0].product=11&lines[0].quantity=2&lines[1].product=4&lines[1].quantity=3&payment=Card")
-  contains(page, "name=\"lines[0].product\" value=\"11\"") == true
-  contains(page, "name=\"lines[1].product\" value=\"4\"") == true
-  contains(page, "name=\"lines[1].quantity\" value=\"3\"") == true
-  contains(page, "name=\"payment\" value=\"Card\"") == true
 
 test Kwoty na fakturze
   // Łańcuch 2 × 139,00 zł i dętka 3 × 24,90 zł.
@@ -102,16 +72,19 @@ test Kwoty na fakturze
   money(139) == "139,00 zł"
   money(1234.50) == "1 234,50 zł"
 
-test W PDF jest to samo co na ekranie
-  invoice = IssuedScreen(client: at(all_clients(), 113), lines: [Line(product: at(all_products(), 10), quantity: "2")], payment: Transfer, days: 7)
-  text = to_json(invoice_document(invoice))
-  contains(text, invoice.client.name) == true
-  contains(text, "\"2 szt.\",\"139,00 zł\",\"278,00 zł\"") == true
-  contains(text, money(total(invoice.lines))) == true
-  contains(text, "Przelew, 7 dni") == true
-
 test Font z PDF ma wszystkie znaki z nazw firm i produktów
   clients = join(all_clients().map(c => c.name + c.street + c.city + c.nip), "")
   products = join(all_products().map(p => p.name + p.unit), "")
   pdf.printable(clients, pdf.NotoSans) == clients
   pdf.printable(products, pdf.NotoSans) == products
+
+test Klucz formularza zostaje w nim po każdej zmianie
+  before = "key=k1&search=zuraw+lo"
+  contains(after(before), "name=\"key\" value=\"k1\"") == true
+  contains(browser(before, before + "&client=114"), "name=\"key\" value=\"k1\"") == true
+  contains(browser(before, "search=zuraw+lodz"), "name=\"key\" value=\"k1\"") == true
+
+test Termin płatności spoza zakresu wraca do 14 dni
+  load("days=365", catalog()).days == 365
+  load("days=366", catalog()).days == 14
+  load("days=-1", catalog()).days == 14

@@ -33,7 +33,10 @@ mark { color: var(--ink); background: var(--marker); border-radius: 3px; box-sha
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); gap: 2.5rem; align-items: start; max-width: 69rem; margin: 0 auto; padding: 3rem 2rem 5rem; }
 .editor { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); padding: 2rem; }
-.seller { color: var(--soft); font-size: 0.875rem; }
+.seller { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--soft); font-size: 0.875rem; }
+.seller a, nav a, .list td a { color: var(--accent); font-weight: 600; text-underline-offset: 0.25em; }
+nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+nav a { padding: 0.5rem 0; }
 h1 { font-size: 1.875rem; line-height: 1.15; letter-spacing: -0.022em; font-weight: 680; text-wrap: balance; }
 
 /* zakładki */
@@ -146,8 +149,17 @@ footer { display: flex; align-items: center; justify-content: flex-end; gap: 1re
 
 .issued .editor { padding: 3rem 2rem; }
 .issued .editor > * + * { margin-top: 1rem; }
-.issued p a { color: var(--accent); font-weight: 600; text-underline-offset: 0.25em; }
 .done { width: 56px; height: 56px; color: var(--accent); stroke-width: 2.5; }
+
+/* lista faktur i krótkie komunikaty */
+.list { max-width: 62rem; margin: 3rem auto 5rem; padding: 2rem; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
+.list > * + * { margin-top: 1.25rem; }
+.list header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.list table { width: 100%; border-collapse: collapse; }
+.list th { padding: 0.5rem 0; font-size: 0.8125rem; font-weight: 500; text-align: left; color: var(--soft); }
+.list td { padding: 0.8rem 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.list :is(th, td) + :is(th, td) { padding-left: 1.25rem; }
+.list .number { text-align: right; }
 
 #meter { position: fixed; right: 1rem; bottom: 1rem; padding: 0.35rem 0.85rem; border-radius: 99px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: oklch(96% 0.01 200); background: oklch(25% 0.035 210 / 0.92); }
 #meter:empty { display: none; }
@@ -160,6 +172,14 @@ footer { display: flex; align-items: center; justify-content: flex-end; gap: 1re
   .panel { min-height: 0; }
 }
 @media (max-width: 34rem) {
+  .list { margin: 1rem; padding: 1.25rem 1rem; border-radius: 18px; }
+  .list thead { display: none; }
+  .list tr { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+  .list td, .list td + td { padding: 0; border: 0; }
+  .list td:nth-child(2) { order: 1; justify-self: end; color: var(--soft); font-size: 0.875rem; }
+  .list td:nth-child(3) { order: 2; }
+  .list td:nth-child(4) { order: 3; }
+  .list td:nth-child(5) { order: 4; }
   .editor { padding: 1.25rem 1rem; border-radius: 18px; }
   .option > .number { display: none; }
   #products .option > .number { display: block; }

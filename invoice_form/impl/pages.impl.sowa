@@ -1,0 +1,54 @@
+fn invoice_page(invoice: Invoice) -> Html
+  d = invoice.data
+  return html"
+    <div class="layout issued">
+      <section class="editor">
+        <svg class="done" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M15 25l6.5 6.5L34 18"/></svg>
+        <h1>Faktura {invoice.number}</h1>
+        <p>Wystawiona {day(invoice.issued_on)}.</p>
+        <p><a class="main" href="/invoices/{invoice.id}/pdf" target="_blank">Otwórz PDF</a></p>
+        <nav><a href="/">Wystaw następną</a> <a href="/invoices">Wszystkie faktury</a></nav>
+      </section>
+      {paper("Faktura " + invoice.number, day(invoice.issued_on), d.buyer, d.items, d.totals, payment_terms(invoice))}
+    </div>
+    "
+
+fn list_page(list: InvoiceList) -> Html
+  return html"
+    <main class="list">
+      <header>
+        <div>
+          <p class="seller">Rowerownia Pod Dębem</p>
+          <h1>Faktury</h1>
+        </div>
+        <a class="main" href="/">Nowa faktura</a>
+      </header>
+      {invoice_table(list)}
+    </main>
+    "
+
+fn invoice_table(list: InvoiceList) -> Html
+  if len(list.invoices) == 0
+    return html"<p class='empty'>Nie ma tu żadnej faktury.</p>"
+  rows = list.invoices.map(i => html"
+    <tr>
+      <td><a href="/invoices/{i.id}">{i.number}</a></td>
+      <td>{day(i.issued_on)}</td>
+      <td>{i.data.buyer.name}</td>
+      <td class="number">{money(i.data.totals.total)}</td>
+      <td><a href="/invoices/{i.id}/pdf" target="_blank" aria-label="PDF faktury {i.number}">PDF</a></td>
+    </tr>
+    ")
+  return html"
+    <table>
+      <thead><tr><th>Numer</th><th>Data</th><th>Nabywca</th><th class="number">Do zapłaty</th><th></th></tr></thead>
+      <tbody>{rows}</tbody>
+    </table>
+    {older(list)}
+    "
+
+fn older(list: InvoiceList) -> Html
+  if not list.has_older
+    return html""
+  last = at(list.invoices, len(list.invoices) - 1)
+  return html"<nav><a href='/invoices?before={last.id}'>Starsze</a></nav>"

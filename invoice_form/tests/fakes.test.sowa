@@ -1,0 +1,48 @@
+// Atrapa bazy. Testy działają bez PostgreSQL, a to samo na prawdziwej bazie opisuje README.
+
+fn test_db(sent: Bytes) -> Bytes
+  text = to_hex(sent)
+  // Formularz „awaria” i faktura 500 zrywają połączenie.
+  if contains(text, to_hex(to_bytes("awaria"))) || contains(text, to_hex(to_bytes("500")))
+    return bytes([])
+  // Z formularza „drugi-raz” faktura już jest, więc baza odmawia zapisu.
+  if contains(text, to_hex(to_bytes("drugi-raz"))) && contains(text, to_hex(to_bytes("insert into invoices")))
+    return form_taken()
+  columns = ["id", "number", "issued_on", "due_on", "data"]
+  selected = "select id, number, issued_on, issued_on + (data->>'days')::int as due_on, data::text as data from invoices where "
+  issue = "with today as (select (now() at time zone 'Europe/Warsaw')::date as day), next as (insert into invoice_numbers as n (year, last, issued_on) select extract(year from day), 1, day from today on conflict (year) do update set last = n.last + 1, issued_on = greatest(n.issued_on, excluded.issued_on) returning year, last, issued_on) insert into invoices (number, issued_on, data, form) select last || '/' || year, issued_on, $1::text::jsonb, sha256(convert_to($2 || $1::text, 'UTF8')) from next returning id, number, issued_on, issued_on + (data->>'days')::int as due_on, data::text as data"
+  issued = selected + "form = sha256(convert_to($2 || $1::text, 'UTF8'))"
+  find = selected + "id = $1"
+  list = selected + "$1::bigint is null or id < $1 order by id desc limit 51"
+  data = to_json(chain_invoice())
+  return postgres.fake(sent, [
+    postgres.Answer(sql: issue, values: [data, "pierwszy-raz"], columns: columns, rows: [row(7)]),
+    postgres.Answer(sql: issued, values: [data, "drugi-raz"], columns: columns, rows: [row(7)]),
+    postgres.Answer(sql: find, values: [7], columns: columns, rows: [row(7)]),
+    postgres.Answer(sql: find, values: [9], columns: columns, rows: []),
+    postgres.Answer(sql: find, values: [66], columns: columns, rows: [[66, "66/2027", "2027-01-05", "2027-01-12", "{}"]]),
+    postgres.Answer(sql: list, values: [NoValue], columns: columns, rows: invoice_rows(60, 51)),
+    postgres.Answer(sql: list, values: [51], columns: columns, rows: invoice_rows(50, 50)),
+    postgres.Answer(sql: list, values: [11], columns: columns, rows: invoice_rows(10, 10)),
+    postgres.Answer(sql: list, values: [1], columns: columns, rows: []),
+  ])
+
+// Dwa łańcuchy za przelew w 7 dni.
+fn chain_invoice() -> InvoiceData
+  lines = [Line(product: at(all_products(), 10), quantity: "2")]
+  return InvoiceData(buyer: at(all_clients(), 113), items: [Item(product_id: 11, name: at(all_products(), 10).name, quantity: 2, unit: "szt.", price: 139)], payment: Transfer, days: 7, totals: totals(lines))
+
+fn row(id: Int) -> List<postgres.Value>
+  return [id, to_string(id) + "/2027", "2027-01-05", "2027-01-12", to_json(chain_invoice())]
+
+// Kolejne faktury od numeru `first` w dół.
+fn invoice_rows(first: Int, count: Int) -> List<List<postgres.Value>>
+  var all = []
+  while len(all) < count
+    all = all + [row(first - len(all))]
+  return all
+
+// Tak PostgreSQL odmawia zapisu powtórzonego klucza. Biblioteka nie ma na to gotowej atrapy.
+fn form_taken() -> Bytes
+  text = bytes([67]) + to_bytes("23505") + bytes([0, 77]) + to_bytes("duplicate key") + bytes([0, 0])
+  return bytes([69, 0, 0, 0, len(text) + 4]) + text + bytes([90, 0, 0, 0, 5, 73])
