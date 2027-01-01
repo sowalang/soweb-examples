@@ -50,6 +50,7 @@ fn delete_ai_key(id: PersonId, db: Tcp) -> AiKeyDeleted | StoreError
   return AiKeyDeleted
 
 // Gdy ktoś w tej chwili zmienił hasło albo usunął konto, skrót już nie pasuje i sesja nie powstanie.
+// `for update` w zapytaniu czeka na koniec takiej zmiany. Bez niego baza porównałaby stary skrót.
 fn start_session(email: String, hash: String, token: String, db: Tcp) -> Session | WrongLogin | StoreError
   started = try postgres.transaction([
     postgres.Query(sql: start_session_sql(), values: [token, email, hash]),
@@ -90,7 +91,7 @@ fn forget_attempts_sql() -> String
   return "delete from login_attempts where email = $1 or since < now() - interval '15 minutes'"
 
 fn start_session_sql() -> String
-  return "with started as (insert into sessions (key_hash, person_id, expires_at) select sha256(convert_to($1, 'UTF8')), id, now() + interval '30 days' from people where email = $2 and password_hash = $3 returning person_id) select id, email, role from people where id = (select person_id from started)"
+  return "with started as (insert into sessions (key_hash, person_id, expires_at) select sha256(convert_to($1, 'UTF8')), id, now() + interval '30 days' from people where email = $2 and password_hash = $3 for update returning person_id) select id, email, role from people where id = (select person_id from started)"
 
 fn old_sessions_sql() -> String
   return "delete from sessions where expires_at < now()"

@@ -68,7 +68,7 @@ fn nip_taken() -> Bytes
 fn logins() -> List<postgres.Answer>
   count = "insert into login_attempts as a (email, attempts, since) values ($1, 1, now()) on conflict (email) do update set attempts = case when a.since < now() - interval '15 minutes' then 1 else a.attempts + 1 end, since = case when a.since < now() - interval '15 minutes' then now() else a.since end returning attempts"
   hash = "select password_hash from people where email = $1"
-  start = "with started as (insert into sessions (key_hash, person_id, expires_at) select sha256(convert_to($1, 'UTF8')), id, now() + interval '30 days' from people where email = $2 and password_hash = $3 returning person_id) select id, email, role from people where id = (select person_id from started)"
+  start = "with started as (insert into sessions (key_hash, person_id, expires_at) select sha256(convert_to($1, 'UTF8')), id, now() + interval '30 days' from people where email = $2 and password_hash = $3 for update returning person_id) select id, email, role from people where id = (select person_id from started)"
   forget = "delete from login_attempts where email = $1 or since < now() - interval '15 minutes'"
   session = "select p.id, p.email, p.role from sessions s join people p on p.id = s.person_id where s.key_hash = sha256(convert_to($1, 'UTF8')) and s.expires_at > now()"
   ai_key = "select p.id, p.email, p.role from ai_keys k join people p on p.id = k.person_id where k.key_hash = sha256(convert_to($1, 'UTF8'))"
