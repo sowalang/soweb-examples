@@ -1,4 +1,4 @@
-fn show(screen: Screen, person: Person | soweb.LoggedOut) -> Html
+fn show(screen: Screen, person: Person | LoggedOut) -> Html
   example contains(to_string(show(ListScreen(clients: [], search: ""), jan())), "Nie ma jeszcze żadnego klienta.") == true
   example contains(to_string(show(ListScreen(clients: many(99), search: ""), jan())), "Liczba klientów: 99") == true
   example contains(to_string(show(ListScreen(clients: many(100), search: ""), jan())), "Widać pierwszych 100 klientów.") == true

@@ -1,11 +1,11 @@
 desc Klienci w bazie PostgreSQL.
 
-type StoreError = TcpError | postgres.QueryFailed | BadRow | soweb.UserError
+type StoreError = TcpError | postgres.QueryFailed | BadRow
 type FindError = NoClient
 type TableState = TablesReady
 
 fn create_tables(db: Tcp) -> TablesReady | StoreError
-  desc Tworzy tabele klientów, propozycji i kont, jeśli ich nie ma.
+  desc Tworzy tabele klientów, propozycji, osób i logowania, jeśli ich nie ma.
 
 fn find_clients(search: String, db: Tcp) -> List<Client>(len(α) <= 100) | StoreError
   desc Klienci, którzy mają ten tekst w nazwie albo w NIP-ie, po nazwie. Pusty tekst to wszyscy.

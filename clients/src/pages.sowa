@@ -8,12 +8,12 @@ type Screen = ListScreen(clients: List<Client>, search: String)
   | ProposalsScreen(proposals: List<Proposal>)
   | ProposalScreen(proposal: Proposal, before: Client | NoClient, errors: List<FieldError>)
   | ApprovalsScreen(approvals: List<Approval>)
-  | LoginScreen(email: String, refusals: List<soweb.LoginRefusal>)
+  | LoginScreen(email: String, refusals: List<LoginRefusal>)
   | AiKeyScreen | NewAiKeyScreen(key: String)
   | OnlyEditorScreen | MissingScreen | BrokenScreen
   desc `before` to klient w bazie teraz, żeby człowiek widział, co się zmieni.
 
-fn show(screen: Screen, person: Person | soweb.LoggedOut) -> Html
+fn show(screen: Screen, person: Person | LoggedOut) -> Html
   desc
     Nie ma żadnych uprawnień, więc z tych samych danych zawsze powstaje ta sama strona.
     Przyciski, które coś zmieniają, widzi tylko `Editor`.

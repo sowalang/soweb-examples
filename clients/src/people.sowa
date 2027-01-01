@@ -1,23 +1,29 @@
-desc Kto używa aplikacji i co mu wolno. Konta, hasła i klucze trzyma biblioteka `soweb`.
+desc Kto używa aplikacji i co mu wolno. Osoby są w PostgreSQL, w tabeli `people`.
+
+type PersonId = Int(value > 0)
 
 type Role = Viewer | Editor
   desc `Viewer` tylko ogląda, a jego AI może proponować zmiany. `Editor` zmienia dane i zatwierdza propozycje.
 
 type Person
-  id: soweb.UserId
-  email: soweb.UserEmail
+  id: PersonId
+  email: Email
   role: Role
 
 type Approver = Person(value.role == Editor)
   desc Zatwierdzić propozycję może ten, kto sam mógłby zrobić tę zmianę.
 
-fn find_person(session: String | NoField, db: Tcp) -> Person | soweb.LoggedOut | StoreError
-  desc Kto wysłał żądanie z tym ciasteczkiem.
+type PersonMissing = NoPerson
 
-fn find_ai_owner(authorization: String | NoField, db: Tcp) -> Person | soweb.LoggedOut | StoreError
-  desc W czyim imieniu działa AI, które wysłało ten nagłówek.
+fn save_person(email: Email, role: Role, password: String, token: String, db: Tcp) -> Person | StoreError
+  desc
+    Zakłada konto albo zmienia hasło i rolę istniejącego. Po zmianie trzeba zalogować się od nowa
+    i zrobić nowy klucz dla AI. Oba teksty, `password` i `token`, to `random.token()`.
 
-type Command = StartServer | SaveAccount(email: soweb.UserEmail, role: Role) | DeleteAccount(email: String) | UnknownCommand
+fn delete_person(email: String, db: Tcp) -> Person | NoPerson | StoreError
+  desc Usuwa konto. Zalogowana osoba od razu traci dostęp, a jej AI też.
+
+type Command = StartServer | SaveAccount(email: Email, role: Role) | DeleteAccount(email: String) | UnknownCommand
   desc Co napisano w terminalu po `sowa run clients --`.
 
 fn read_command(args: List<String>) -> Command

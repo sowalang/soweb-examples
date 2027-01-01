@@ -4,7 +4,7 @@ name = "clients"
 
 [libraries]
 postgres = { git = "https://github.com/sowalang/postgres", version = "0.1.0", commit = "2c20d5a7c3015c80a4b11933315b3bf1e4f3a154", hash = "sha384-76d687c8447c508188c18aeaa34341d7d916d9440d41e4706d1161324fdd592a9bfc9cf449a8b1584a735500d083dcfb" }
-soweb = { git = "https://github.com/sowalang/soweb", version = "0.3.0", commit = "88fca5852c6c2bf806974ccbb2e60cdc32d160f1", hash = "sha384-6755036f90231de741d1639b0cf0e8ab90fbbd02f8418318ef1dcaec0b4e216e94d431abc6879589279a6399a6f81289" }
+soweb = { git = "https://github.com/sowalang/soweb", version = "0.2.0", commit = "231e0d84c4c2f290620bbcbbd009581329df5b90", hash = "sha384-9b1f5edc44a0853398806f3c8fcff65b5d8db6599c9df6a696a4cfb6d331aa2dd05a36d297cdf7a27c80fd4108686a90" }
 
 # login_env wskazuje zmienną środowiskową z tekstem "użytkownik:hasło".
 [resources]

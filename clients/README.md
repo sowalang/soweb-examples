@@ -1,6 +1,6 @@
 # clients: lista klientów w PostgreSQL
 
-Aplikacja webowa z listą klientów: wyszukiwanie, dodawanie, zmiana i usuwanie. Te same akcje może zaproponować AI, a zatwierdza je zalogowana osoba z rolą `Editor`. Logowanie i serwer dla AI są z biblioteki [soweb](https://github.com/sowalang/soweb), a połączenie z bazą z [postgres](https://github.com/sowalang/postgres). Cała logika jest w Sowie, a przeglądarka dostaje zwykły HTML i działa bez JavaScriptu.
+Aplikacja webowa z listą klientów: wyszukiwanie, dodawanie, zmiana i usuwanie. Te same akcje może zaproponować AI, a zatwierdza je zalogowana osoba z rolą `Editor`. Serwer dla AI jest z biblioteki [soweb](https://github.com/sowalang/soweb), a połączenie z bazą z [postgres](https://github.com/sowalang/postgres). Cała logika jest w Sowie, a przeglądarka dostaje zwykły HTML i działa bez JavaScriptu.
 
 ![Lista klientów z wyszukiwarką](screenshot.png)
 
@@ -54,16 +54,19 @@ Serwer mówi protokołem MCP w wersji 2026-07-28. Starsze programy, które zaczy
 - **Ekran to dane.** `show(screen, person) -> Html` w [src/pages.sowa](src/pages.sowa) nie ma uprawnień, więc nie sięgnie do bazy. Test sprawdza na losowych danych, że żaden tekst nie wstawi na stronę `<script`.
 - **Warunki są w typach.** `ClientData` ma poprawny NIP i e-mail. `read_client` robi je z formularza i podaje wszystkie błędy naraz, a każdy komunikat stoi przy swoim polu.
 - **Powtórzonego NIP-u pilnuje baza.** Dwa zapisy naraz też nie dodadzą go dwa razy, a użytkownik widzi zwykły komunikat.
-- **`sowa.toml` mówi, kto rozmawia z bazą:** tylko moduły `store` i `proposals`, przez bibliotekę `postgres`. Konta, sesje i klucze zapisuje `soweb`, też przez `postgres`.
+- **Logowanie należy do aplikacji.** Tabele, role i limity są w [src/people.sowa](src/people.sowa) i [src/login.sowa](src/login.sowa), więc można je zmienić bez czekania na bibliotekę. Skrót hasła i losowy klucz liczy sama Sowa: `password_hash`, `password_matches` i `random.token()`.
+- **W bazie nie ma haseł ani kluczy,** tylko ich skróty. Klucz sesji nie działa jako klucz dla AI i odwrotnie.
+- **SQL jest w czterech modułach:** `store`, `proposals`, `people` i `login`. Wszystkie pytają bazę przez bibliotekę `postgres`.
 
 ## Czego nie ma
 
 - **HTTPS i publicznego adresu.** Serwer słucha tylko na tym komputerze.
 - **Zmiany hasła na stronie.** Nowe hasło robi polecenie `user`.
 - **Ochrony przed agentem, który steruje Twoją przeglądarką albo terminalem.** Klucz dla AI nie pozwala zatwierdzać, ale zalogowana przeglądarka już tak, a w terminalu da się założyć konto.
+- **Limitu prób dla komputera.** Po 10 próbach w ciągu 15 minut logowanie na dany adres e-mail jest zablokowane, także z dobrym hasłem. Kto zna czyjś adres, może więc zablokować mu logowanie. Osób już zalogowanych to nie dotyczy.
 - **Zmian zrobionych ręcznie w historii.** `/approvals` pokazuje tylko propozycje od AI.
 
-Formularze z obcych stron odrzuca [sam serwer Sowy](https://github.com/sowalang/sowa/blob/main/docs/design.md#żądania-z-obcej-strony). Co jeszcze warto wiedzieć o logowaniu, mówią [ograniczenia soweb](https://github.com/sowalang/soweb#ograniczenia).
+Formularze z obcych stron odrzuca [sam serwer Sowy](https://github.com/sowalang/sowa/blob/main/docs/design.md#żądania-z-obcej-strony).
 
 ## Sprawdzenie
 

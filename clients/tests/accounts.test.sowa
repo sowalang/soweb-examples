@@ -1,0 +1,68 @@
+// Logowanie, klucze i konta bez stron. Strony sprawdza login.test.sowa.
+
+test Wielkość liter i spacje w adresie nie mają znaczenia
+  log_in(LoginForm(email: " Jan@Firma.PL ", password: "correct horse battery"), random.token(), db) == Session(key: jan_key(), person: jan())
+
+test Złe hasło i brak konta wyglądają tak samo
+  log_in(LoginForm(email: "jan@firma.pl", password: "correct horse"), random.token(), db) == WrongLogin
+  log_in(LoginForm(email: "nikt@firma.pl", password: "correct horse battery"), random.token(), db) == WrongLogin
+  log_in(LoginForm(email: "nikt@firma.pl", password: ""), random.token(), db) == WrongLogin
+
+test Dziesiąta próba jeszcze działa, a przy jedenastej nie pomaga nawet dobre hasło
+  log_in(LoginForm(email: "jan@firma.pl", password: "correct horse battery"), jan_key(), db) is Session
+  log_in(LoginForm(email: "zbyt@firma.pl", password: "correct horse battery"), jan_key(), db) == TooManyLogins
+
+test Gdy hasło zmieniło się w trakcie logowania, sesja nie powstaje
+  log_in(LoginForm(email: "zmiana@firma.pl", password: "correct horse battery"), jan_key(), db) == WrongLogin
+
+test Tekst, który nie może być adresem albo hasłem, nie trafia do bazy
+  // Atrapa nie zna adresu ktos@firma.pl, więc pytanie o niego kończy się błędem bazy.
+  log_in(LoginForm(email: "", password: "correct horse battery"), random.token(), db) == WrongLogin
+  log_in(LoginForm(email: "jan", password: "correct horse battery"), random.token(), db) == WrongLogin
+  log_in(LoginForm(email: "ktos@firma.pl", password: letters(201)), random.token(), db) == WrongLogin
+  log_in(LoginForm(email: "ktos@firma.pl", password: letters(200)), random.token(), db) is postgres.QueryFailed
+  log_in(LoginForm(email: "a@" + letters(196) + ".pl", password: "correct horse battery"), random.token(), db) == WrongLogin
+  log_in(LoginForm(email: "a@" + letters(195) + ".pl", password: "correct horse battery"), random.token(), db) is postgres.QueryFailed
+
+test Bez ważnego klucza nikt nie jest zalogowany
+  find_person(ola_key(), db) == ola()
+  find_person(NoField, db) == LoggedOut
+  find_person("", db) == LoggedOut
+  find_person("abc", db) == LoggedOut
+  find_person(old_key(), db) == LoggedOut
+
+test Awaria bazy i zepsuty wiersz to nie to samo co brak sesji
+  find_person("dddddddddddddddddddddddddddddddd", db) is postgres.QueryFailed
+  find_person(ewa_key(), db) == BadRow
+
+test Wylogowanie bez sesji też się udaje
+  log_out(NoField, db) == LoggedOut
+  log_out(jan_key(), db) == LoggedOut
+  log_out(old_key(), db) is postgres.QueryFailed
+
+test AI podaje klucz w nagłówku Authorization
+  find_ai_owner("Bearer " + ola_key(), db) == ola()
+  find_ai_owner(NoField, db) == LoggedOut
+  find_ai_owner(ola_key(), db) == LoggedOut
+  find_ai_owner("Basic " + ola_key(), db) == LoggedOut
+  find_ai_owner("Bearer ", db) == LoggedOut
+  find_ai_owner("Bearer " + ola_key() + "a", db) == LoggedOut
+
+test Klucz dla AI można zrobić i usunąć
+  save_ai_key(1, random.token(), db) == AiKeySaved
+  save_ai_key(1, old_key(), db) is postgres.QueryFailed
+  delete_ai_key(1, db) == AiKeyDeleted
+  delete_ai_key(3, db) is postgres.QueryFailed
+
+test Konto zakłada się z rolą, a adres zapisuje małymi literami
+  save_person("Jan@Firma.pl", Editor, "correct horse battery", "abcdefghijklmnopqrstuvwxyz234567", db) == jan()
+
+test Usunąć można tylko istniejące konto
+  delete_person(" Ola@firma.pl", db) == ola()
+  delete_person("nikt@firma.pl", db) == NoPerson
+
+fn letters(count: Int) -> String
+  var text = ""
+  while len(text) < count
+    text = text + "a"
+  return text

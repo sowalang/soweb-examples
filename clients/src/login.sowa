@@ -1,0 +1,39 @@
+desc Logowanie, sesje i klucze dla AI. Hasło sprawdza Sowa, a tabele i limity ustala ta aplikacja.
+
+type LoginForm
+  desc Pola formularza logowania dokładnie tak, jak je wpisano.
+  email: String
+  password: String
+
+type Session
+  desc `key` trafia do ciasteczka, a w bazie jest tylko jego skrót. Sesja trwa 30 dni.
+  key: String
+  person: Person
+
+type LoginRefusal = WrongLogin | TooManyLogins
+  desc
+    `WrongLogin` nie mówi, czy zły jest adres, czy hasło. `TooManyLogins`: to już ponad 10 prób
+    w ciągu 15 minut dla tego adresu, więc nie pomoże nawet dobre hasło.
+
+type NoSession = LoggedOut
+
+fn log_in(form: LoginForm, token: String, db: Tcp) -> Session | WrongLogin | TooManyLogins | StoreError
+  desc Sprawdza hasło i zaczyna sesję. `token` to `random.token()` i zostaje kluczem sesji.
+
+fn log_out(session: String | NoField, db: Tcp) -> LoggedOut | StoreError
+  desc Kończy jedną sesję. Inne przeglądarki tej osoby zostają zalogowane.
+
+fn find_person(session: String | NoField, db: Tcp) -> Person | LoggedOut | StoreError
+  desc Kto wysłał żądanie z tym ciasteczkiem.
+
+fn find_ai_owner(authorization: String | NoField, db: Tcp) -> Person | LoggedOut | StoreError
+  desc W czyim imieniu działa AI, które wysłało ten nagłówek: `Bearer` i klucz. Klucz sesji tu nie pasuje.
+
+type AiKeyChange = AiKeySaved | AiKeyDeleted
+
+fn save_ai_key(id: PersonId, token: String, db: Tcp) -> AiKeySaved | StoreError
+  desc
+    Od teraz AI, które poda `token`, działa w imieniu tej osoby. Poprzedni klucz przestaje działać.
+    `token` to `random.token()`. W bazie jest tylko jego skrót, więc pokazać go można tylko raz.
+
+fn delete_ai_key(id: PersonId, db: Tcp) -> AiKeyDeleted | StoreError

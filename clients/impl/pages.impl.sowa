@@ -1,4 +1,4 @@
-fn show(screen: Screen, person: Person | soweb.LoggedOut) -> Html
+fn show(screen: Screen, person: Person | LoggedOut) -> Html
   title = screen_title(screen)
   return html"
     <!doctype html>
@@ -22,14 +22,14 @@ fn error_message(error: FieldError) -> String
     BadEmail => return "To nie jest poprawny adres e-mail."
     NipTaken => return "Klient z tym NIP-em już jest na liście."
 
-fn can_edit(person: Person | soweb.LoggedOut) -> Bool
+fn can_edit(person: Person | LoggedOut) -> Bool
   match person
     Person p        => return p.role == Editor
-    soweb.LoggedOut => return false
+    LoggedOut => return false
 
-fn menu(person: Person | soweb.LoggedOut) -> Html
+fn menu(person: Person | LoggedOut) -> Html
   match person
-    soweb.LoggedOut => return html""
+    LoggedOut => return html""
     Person p => return html"
       <nav>
         <a href="/">Klienci</a>
@@ -77,7 +77,7 @@ fn content(screen: Screen, editor: Bool) -> Html
     MissingScreen     => return back_link()
     BrokenScreen      => return html"<p>Nie udało się połączyć z bazą albo odczytać danych. Spróbuj ponownie za chwilę.</p>"
 
-fn login_content(email: String, refusals: List<soweb.LoginRefusal>) -> Html
+fn login_content(email: String, refusals: List<LoginRefusal>) -> Html
   messages = refusals.map(r => html"<p class='error'>{refusal_message(r)}</p>")
   return html"
     {messages}
@@ -88,10 +88,10 @@ fn login_content(email: String, refusals: List<soweb.LoginRefusal>) -> Html
     </form>
     "
 
-fn refusal_message(refusal: soweb.LoginRefusal) -> String
+fn refusal_message(refusal: LoginRefusal) -> String
   match refusal
-    soweb.WrongLogin    => return "Zły adres albo hasło."
-    soweb.TooManyLogins => return "Za dużo prób. Spróbuj ponownie za 15 minut."
+    WrongLogin    => return "Zły adres albo hasło."
+    TooManyLogins => return "Za dużo prób. Spróbuj ponownie za 15 minut."
 
 fn ai_key_content() -> Html
   return html"
