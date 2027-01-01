@@ -1,0 +1,3 @@
+desc Kartka faktury, ta sama w podglądzie i po wystawieniu.
+
+fn paper(title: String, note: String, buyer: ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html

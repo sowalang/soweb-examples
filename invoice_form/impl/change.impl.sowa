@@ -6,6 +6,7 @@ type FoundProduct = Product | NoProduct
 
 // Pola formularza. Przyciski wysyłają swoje pole tylko wtedy, gdy ktoś je naciśnie.
 type Fields
+  key: String | NoField
   tab: Tab | NoField
   go: Tab | NoField
   client: Int | NoField
@@ -18,25 +19,25 @@ type Fields
   less: Int | NoField
   remove: Int | NoField
   payment: Payment | NoField
-  days: Int | NoField
+  days: Days | NoField
 
 fn change(screen: Screen, query: String) -> Answer
-  s = screen as FormScreen or return AskServer
   fields = query as Fields or return AskServer
   search = fields.search as String or ""
-  client = known_client(fields, s)
+  key = fields.key as String or screen.key
+  client = known_client(fields, screen)
   if client == AskServer
     return AskServer
-  if search == s.search
-    return fill(fields, client as Client or NoClient, s.found, s.found_count, s.products)
+  if search == screen.search
+    return fill(fields, key, client as Client or NoClient, screen.found, screen.found_count, screen.products)
   // Nowy tekst tylko zawęża stary, a serwer przysłał wszystkie firmy, które pasowały do starego.
-  if s.found_count > len(s.found) || not starts_with(plain(search), plain(s.search))
+  if screen.found_count > len(screen.found) || not starts_with(plain(search), plain(screen.search))
     return AskServer
   words = search_words(search)
-  found = s.found.filter(c => has_words(client_text(c), words))
-  return fill(fields, client as Client or NoClient, found, len(found), s.products)
+  found = screen.found.filter(c => has_words(client_text(c), words))
+  return fill(fields, key, client as Client or NoClient, found, len(found), screen.products)
 
-fn known_client(fields: Fields, s: FormScreen) -> Client | NoClient | AskServer
+fn known_client(fields: Fields, s: Screen) -> Client | NoClient | AskServer
   id = fields.client as Int or return NoClient
   current = s.client as Client or NoClient
   for c in s.found
@@ -60,7 +61,7 @@ fn load(query: String, catalog: Catalog) -> Screen
       count = count + 1
       if count <= 150
         found = found + [c]
-  return fill(fields, client_of(fields, catalog.clients), found, count, catalog.products)
+  return fill(fields, fields.key as String or "", client_of(fields, catalog.clients), found, count, catalog.products)
 
 fn client_of(fields: Fields, clients: List<Client>) -> ChosenClient
   id = fields.client as Int or return NoClient
@@ -70,11 +71,12 @@ fn client_of(fields: Fields, clients: List<Client>) -> ChosenClient
   return NoClient
 
 // Wspólne dla przeglądarki i serwera: wykonuje naciśnięty przycisk i składa nowy ekran.
-fn fill(fields: Fields, client: ChosenClient, found: List<Client>, count: Int, products: List<Product>) -> Screen
+fn fill(fields: Fields, key: String, client: ChosenClient, found: List<Client>, count: Int, products: List<Product>) -> Screen
   added = fields.add as Int or -1
   lines = add_line(changed_lines(fields, products), added, products)
   current = fields.tab as Tab or BuyerTab
-  return FormScreen(
+  return Screen(
+    key: key,
     tab: fields.go as Tab or current,
     client: kept_client(fields, client),
     search: fields.search as String or "",
@@ -84,7 +86,7 @@ fn fill(fields: Fields, client: ChosenClient, found: List<Client>, count: Int, p
     product_search: kept_product_search(fields),
     products: products,
     payment: fields.payment as Payment or Transfer,
-    days: fields.days as Int or 14)
+    days: fields.days as Days or 14)
 
 fn kept_client(fields: Fields, client: ChosenClient) -> ChosenClient
   match fields.other_client

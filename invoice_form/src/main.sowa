@@ -4,10 +4,14 @@ type Request
   query: String
   body: String
 
-type Response = Ok(body: Html | File) | NotFound(body: Html) | InternalServerError(body: Html)
+type Response = Ok(body: Html | File) | Redirect(to: String(starts_with(value, "/"))) | NotFound(body: Html)
+  | InternalServerError(body: Html) | Unavailable(body: Html)
 
-fn main(web: Server)
-  desc Klienci są w pamięci programu. Nic się nie zapisuje.
+fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
+  desc Tworzy tabele i uruchamia serwer. Gdy baza nie odpowiada, kończy się z błędem. Firmy i produkty są w pamięci programu.
 
-fn handle(request: Request, catalog: Catalog) -> Response
-  desc `GET /` pokazuje formularz, `POST /issue` gotową fakturę, a `GET /invoice.pdf` tę samą fakturę jako PDF.
+fn handle(request: Request, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  desc
+    `GET /` pokazuje formularz, a `POST /issue` wystawia fakturę i odsyła na jej stały adres `/invoices/ID`.
+    `/invoices/ID/pdf` to ta sama faktura jako PDF, a `/invoices` to lista. Niepełna faktura wraca do
+    formularza. Powód błędu bazy trafia tylko do terminala.
