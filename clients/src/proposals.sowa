@@ -1,6 +1,6 @@
 desc Akcje zaproponowane przez AI. Czekają w bazie, aż zatwierdzi je człowiek.
 
-type ProposalId = Int(α > 0)
+type ProposalId = Int(value > 0)
 
 type Proposal
   desc `proposed_by` to adres osoby, w której imieniu działało AI.
@@ -21,7 +21,7 @@ type ProposalError = NoProposal
 fn propose(action: Action, by: Person, db: Tcp) -> Proposal | NoClient | StoreError
   desc Zapisuje akcję, ale jej nie wykonuje. `NoClient`: nie ma klienta, którego akcja dotyczy.
 
-fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
+fn waiting_proposals(db: Tcp) -> List<Proposal>(len(value) <= 100) | StoreError
   desc Propozycje od najstarszej.
 
 fn find_proposal(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError

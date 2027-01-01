@@ -20,7 +20,7 @@ fn propose(action: Action, by: Person, db: Tcp) -> Proposal | NoClient | StoreEr
     DeleteClient a => try find_client(a.id, db)
   return try save_proposal(action, by, db)
 
-fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
+fn waiting_proposals(db: Tcp) -> List<Proposal>(len(value) <= 100) | StoreError
   return try read_proposals(try postgres.query(waiting_sql(), [], db))
 
 fn find_proposal(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError

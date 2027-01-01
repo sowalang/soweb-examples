@@ -4,7 +4,7 @@ fn create_tables(db: Tcp) -> TablesReady | StoreError
     try postgres.query(sql, [], db)
   return TablesReady
 
-fn find_clients(search: String, db: Tcp) -> List<Client>(len(α) <= 100) | StoreError
+fn find_clients(search: String, db: Tcp) -> List<Client>(len(value) <= 100) | StoreError
   return try clients(try postgres.query(search_sql(), [search], db))
 
 fn find_client(id: ClientId, db: Tcp) -> Client | NoClient | StoreError
