@@ -1,2 +1,4 @@
 .sowa/
 .DS_Store
+invoice_form/impl/public/app.js
+invoice_form/impl/public/soweb.js

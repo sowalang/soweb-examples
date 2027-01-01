@@ -1,0 +1,139 @@
+type LineFields
+  product: Int
+  quantity: String
+
+type FoundProduct = Product | NoProduct
+
+// Pola formularza. Przyciski wysyłają swoje pole tylko wtedy, gdy ktoś je naciśnie.
+type Fields
+  tab: Tab | NoField
+  go: Tab | NoField
+  client: Int | NoField
+  other_client: String | NoField
+  search: String | NoField
+  lines: List<LineFields>
+  product_search: String | NoField
+  add: Int | NoField
+  more: Int | NoField
+  less: Int | NoField
+  remove: Int | NoField
+  payment: Payment | NoField
+  days: Int | NoField
+
+fn change(screen: Screen, query: String) -> Answer
+  s = screen as FormScreen or return AskServer
+  fields = query as Fields or return AskServer
+  search = fields.search as String or ""
+  client = known_client(fields, s)
+  if client == AskServer
+    return AskServer
+  if search == s.search
+    return fill(fields, client as Client or NoClient, s.found, s.found_count, s.products)
+  // Nowy tekst tylko zawęża stary, a serwer przysłał wszystkie firmy, które pasowały do starego.
+  if s.found_count > len(s.found) || not starts_with(plain(search), plain(s.search))
+    return AskServer
+  words = search_words(search)
+  found = s.found.filter(c => has_words(client_text(c), words))
+  return fill(fields, client as Client or NoClient, found, len(found), s.products)
+
+fn known_client(fields: Fields, s: FormScreen) -> Client | NoClient | AskServer
+  id = fields.client as Int or return NoClient
+  current = s.client as Client or NoClient
+  for c in s.found
+    if c.id == id
+      return c
+  match current
+    Client c =>
+      if c.id == id
+        return c
+      return AskServer
+    NoClient => return AskServer
+
+fn load(query: String, catalog: Catalog) -> Screen
+  fields = query as Fields or return load("", catalog)
+  search = fields.search as String or ""
+  words = search_words(search)
+  var found = []
+  var count = 0
+  for c in catalog.clients
+    if has_words(client_text(c), words)
+      count = count + 1
+      if count <= 150
+        found = found + [c]
+  return fill(fields, client_of(fields, catalog.clients), found, count, catalog.products)
+
+fn client_of(fields: Fields, clients: List<Client>) -> ChosenClient
+  id = fields.client as Int or return NoClient
+  for c in clients
+    if c.id == id
+      return c
+  return NoClient
+
+// Wspólne dla przeglądarki i serwera: wykonuje naciśnięty przycisk i składa nowy ekran.
+fn fill(fields: Fields, client: ChosenClient, found: List<Client>, count: Int, products: List<Product>) -> Screen
+  added = fields.add as Int or -1
+  lines = add_line(changed_lines(fields, products), added, products)
+  current = fields.tab as Tab or BuyerTab
+  return FormScreen(
+    tab: fields.go as Tab or current,
+    client: kept_client(fields, client),
+    search: fields.search as String or "",
+    found: found,
+    found_count: count,
+    lines: lines,
+    product_search: kept_product_search(fields),
+    products: products,
+    payment: fields.payment as Payment or Transfer,
+    days: fields.days as Int or 14)
+
+fn kept_client(fields: Fields, client: ChosenClient) -> ChosenClient
+  match fields.other_client
+    String  => return NoClient
+    NoField => return client
+
+fn kept_product_search(fields: Fields) -> String
+  match fields.add
+    Int     => return ""
+    NoField => return fields.product_search as String or ""
+
+fn changed_lines(fields: Fields, products: List<Product>) -> List<Line>
+  more = fields.more as Int or -1
+  less = fields.less as Int or -1
+  remove = fields.remove as Int or -1
+  var out = []
+  for l in fields.lines
+    product = find_product(products, l.product)
+    match product
+      NoProduct => out = out
+      Product p =>
+        if p.id == more
+          out = out + [Line(product: p, quantity: to_string(amount(l.quantity) + 1))]
+        else if p.id == less
+          out = out + [Line(product: p, quantity: to_string(max(1, amount(l.quantity) - 1)))]
+        else if p.id != remove
+          out = out + [Line(product: p, quantity: l.quantity)]
+  return out
+
+// Produkt, który już jest na fakturze, dostaje o jedną sztukę więcej.
+fn add_line(lines: List<Line>, id: Int, products: List<Product>) -> List<Line>
+  product = find_product(products, id) as Product or return lines
+  var out = []
+  var there = false
+  for l in lines
+    if l.product.id == id
+      there = true
+      out = out + [Line(product: product, quantity: to_string(amount(l.quantity) + 1))]
+    else
+      out = out + [l]
+  if there
+    return out
+  return out + [Line(product: product, quantity: "1")]
+
+fn find_product(products: List<Product>, id: Int) -> FoundProduct
+  for p in products
+    if p.id == id
+      return p
+  return NoProduct
+
+fn client_text(c: Client) -> String
+  return c.name + " " + c.nip + " " + c.city

@@ -3,6 +3,7 @@
 Programy w języku [Sowa](https://github.com/sowalang/sowa), które używają frameworka webowego [soweb](https://github.com/sowalang/soweb). Każdy katalog to osobny program z własnym README.
 
 - [clients/](clients/): lista klientów w PostgreSQL. Te same akcje może zaproponować AI przez MCP, a człowiek zatwierdza je na stronie.
+- [invoice_form/](invoice_form/): formularz faktury z podpowiedziami, zakładkami i plikiem PDF. Ekran liczą te same funkcje na serwerze i w przeglądarce.
 
 ## Uruchomienie
 

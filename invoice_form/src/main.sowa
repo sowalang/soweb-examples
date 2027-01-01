@@ -1,0 +1,13 @@
+type Request
+  method: Method
+  path: String
+  query: String
+  body: String
+
+type Response = Ok(body: Html | File) | NotFound(body: Html) | InternalServerError(body: Html)
+
+fn main(web: Server)
+  desc Klienci są w pamięci programu. Nic się nie zapisuje.
+
+fn handle(request: Request, catalog: Catalog) -> Response
+  desc `GET /` pokazuje formularz, `POST /issue` gotową fakturę, a `GET /invoice.pdf` tę samą fakturę jako PDF.
