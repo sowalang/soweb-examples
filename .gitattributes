@@ -1,5 +1,2 @@
 # GitHub nie zna Sowy, więc koloruje pliki .sowa jak Rusta.
 *.sowa linguist-language=Rust
-
-# Kopie bibliotek robi `sowa add`, więc w PR są zwinięte.
-*/libs/**     linguist-generated=true
