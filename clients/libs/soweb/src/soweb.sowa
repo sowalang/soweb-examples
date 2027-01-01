@@ -1,0 +1,63 @@
+desc Framework webowy. Na razie jest serwer MCP: AI szuka i proponuje akcje, a człowiek je zatwierdza.
+
+type McpServer
+  desc Tak aplikacja przedstawia się AI. `instructions` AI czyta, zanim użyje narzędzia.
+  name: String
+  version: String
+  instructions: String
+  tools: List<Tool>
+
+type Tool
+  name: String
+  description: String
+  fields: List<Field>
+  effect: Effect
+
+type Field = TextField(name: String, description: String) | IntField(name: String, description: String, min: Int)
+  desc Pole, które AI musi podać.
+
+type Effect = OnlyReads | OnlyProposes
+  desc Narzędzie od razu czyta dane albo tylko proponuje zmianę. Zmianę zatwierdza człowiek, więc trzeciego wariantu nie ma.
+
+type ToolCall
+  desc AI chce użyć narzędzia `tool` z listy serwera. `arguments` to JSON z polami, których nikt jeszcze nie sprawdził.
+  id: McpId
+  tool: String
+  arguments: String
+
+fn read_mcp(body: String, server: McpServer) -> ToolCall | McpReply | McpError
+  desc
+    Czyta prośbę w protokole MCP 2026-07-28. Na pytania o serwer i o narzędzia odpowiada od razu.
+    Wykonanie {ToolCall} należy do aplikacji.
+
+fn tool_result(call: ToolCall, text: String, server: McpServer) -> McpReply
+  desc Wynik narzędzia, który przeczyta AI.
+
+fn tool_refusal(call: ToolCall, text: String, server: McpServer) -> McpReply
+  desc Narzędzie nie zadziałało, a `text` mówi AI dlaczego, żeby mogło poprawić dane.
+
+fn tool_failure(call: ToolCall, text: String) -> McpError
+  desc Zawiodła aplikacja, np. baza danych, a nie AI.
+  example to_json(tool_failure(ToolCall(id: 7, tool: "find", arguments: "{}"), "Baza nie działa.")) == "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32603,\"message\":\"Baza nie działa.\"}}"
+
+fn unknown_method(error: McpError) -> Bool
+  desc Czy odpowiedź ma mieć kod HTTP 404. Pozostałe błędy z {read_mcp} mają 400.
+
+type McpId = Int | String
+
+type McpReply
+  jsonrpc: String
+  id: McpId
+  result: Map<String, Json>
+
+type McpError
+  jsonrpc: String
+  id: McpId | NoField
+  error: McpProblem
+
+type McpProblem
+  code: Int
+  message: String
+  data: Map<String, Json> | NoField
+
+type Json = NoValue | Bool | Int | Float | String | Map<String, Json> | List<Json>

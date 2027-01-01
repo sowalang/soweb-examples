@@ -1,0 +1,43 @@
+type SearchArguments
+  search: String
+
+type IdArguments
+  id: ClientId
+
+fn ai_server() -> soweb.McpServer
+  search = soweb.TextField(name: "search", description: "Część nazwy albo NIP-u. Pusty tekst to wszyscy")
+  id = soweb.IntField(name: "id", description: "Numer klienta z find_clients", min: 1)
+  form = [
+    soweb.TextField(name: "name", description: "Nazwa klienta, najwyżej 200 znaków"),
+    soweb.TextField(name: "nip", description: "NIP: 10 cyfr, mogą być kreski i spacje"),
+    soweb.TextField(name: "email", description: "Adres e-mail"),
+  ]
+  return soweb.McpServer(name: "clients", version: "1.0.0", instructions: instructions(), tools: [
+    soweb.Tool(name: "find_clients", description: "Szuka klientów. Zwraca najwyżej 100, po nazwie.", fields: [search], effect: soweb.OnlyReads),
+    soweb.Tool(name: "add_client", description: "Proponuje dodanie klienta. Zapisze go dopiero człowiek.", fields: form, effect: soweb.OnlyProposes),
+    soweb.Tool(name: "change_client", description: "Proponuje nowe dane klienta. Podaj wszystkie pola, także te bez zmian. Zapisze je dopiero człowiek.", fields: [id] + form, effect: soweb.OnlyProposes),
+    soweb.Tool(name: "delete_client", description: "Proponuje usunięcie klienta. Usunie go dopiero człowiek.", fields: [id], effect: soweb.OnlyProposes),
+  ])
+
+fn instructions() -> String
+  return "Klienci firmy. Szukać możesz od razu. Dodanie, zmiana i usunięcie to tylko propozycje: człowiek zatwierdza je na stronie /proposals, więc nie pisz, że coś już zmieniono."
+
+fn read_tool(name: String, arguments: String) -> AiCall | WrongArguments
+  match name
+    "find_clients" =>
+      a = arguments as SearchArguments or return WrongArguments(message: "Podaj search, czyli tekst. Pusty tekst to wszyscy klienci.")
+      return SearchClients(search: trim(a.search))
+    "add_client" => return ProposeAction(action: AddClient(data: try client_data(arguments)))
+    "change_client" => return ProposeAction(action: ChangeClient(id: try client_id(arguments), data: try client_data(arguments)))
+    "delete_client" => return ProposeAction(action: DeleteClient(id: try client_id(arguments)))
+    _ => return WrongArguments(message: "Nie ma narzędzia " + name + ".")
+
+fn client_id(arguments: String) -> ClientId | WrongArguments
+  a = arguments as IdArguments or return WrongArguments(message: "Podaj id, czyli numer klienta z find_clients.")
+  return a.id
+
+fn client_data(arguments: String) -> ClientData | WrongArguments
+  form = arguments as ClientForm or return WrongArguments(message: "Podaj name, nip i email jako teksty.")
+  match read_client(form)
+    ClientData data => return data
+    WrongFields w   => return WrongArguments(message: join(w.errors.map(e => error_message(e)), " "))

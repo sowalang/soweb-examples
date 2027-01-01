@@ -1,0 +1,55 @@
+// Serwer z dwoma narzędziami i prośba, jaką wysyła Claude: metoda, a w `params` pola narzędzia i dane wymagane przez protokół.
+
+fn shop() -> McpServer
+  id = IntField(name: "id", description: "Numer", min: 1)
+  find = Tool(name: "find", description: "Szuka", fields: [TextField(name: "search", description: "Nazwa")], effect: OnlyReads)
+  rename = Tool(name: "rename", description: "Proponuje nazwę", fields: [id, TextField(name: "name", description: "Nowa nazwa")], effect: OnlyProposes)
+  return McpServer(name: "sklep", version: "1.2.0", instructions: "Zmiany zatwierdza człowiek.", tools: [find, rename])
+
+fn ask(method: String, fields: String) -> String
+  meta = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}"
+  return to_json(read_mcp("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{" + fields + meta + "}}", shop()))
+
+test Serwer przedstawia się w całości
+  ask("server/discover", "") == "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"supportedVersions\":[\"2026-07-28\"],\"capabilities\":{\"tools\":{}},\"instructions\":\"Zmiany zatwierdza człowiek.\",\"ttlMs\":300000,\"cacheScope\":\"public\",\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"sklep\",\"version\":\"1.2.0\"}}}}"
+
+test Lista narzędzi opisuje pola i mówi, które tylko czyta
+  tools = split(ask("tools/list", ""), "\"name\":\"rename\"")
+  contains(at(tools, 0), "{\"name\":\"find\",\"description\":\"Szuka\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"search\":{\"type\":\"string\",\"description\":\"Nazwa\"}},\"required\":[\"search\"]},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false}}") == true
+  contains(at(tools, 1), "\"id\":{\"type\":\"integer\",\"description\":\"Numer\",\"minimum\":1}") == true
+  contains(at(tools, 1), "\"required\":[\"id\",\"name\"]},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false}}") == true
+  contains(at(tools, 1), "\"ttlMs\":300000,\"cacheScope\":\"public\"") == true
+
+test Użycie narzędzia trafia do aplikacji razem z polami
+  ask("tools/call", "\"name\":\"find\",\"arguments\":{\"search\":\"sowa\"},") == to_json(ToolCall(id: 7, tool: "find", arguments: "{\"search\":\"sowa\"}"))
+
+test Wynik i odmowa różnią się tylko polem isError
+  call = ToolCall(id: "a", tool: "find", arguments: "{}")
+  done = to_json(tool_result(call, "Jest", shop()))
+  done == "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Jest\"}],\"isError\":false,\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"sklep\",\"version\":\"1.2.0\"}}}}"
+  refused = to_json(tool_refusal(call, "Jest", shop()))
+  contains(refused, "\"isError\":true") == true
+  join(split(refused, "\"isError\":true"), "\"isError\":false") == done
+
+test Prośby spoza protokołu mają kody błędów z MCP
+  contains(ask("resources/list", ""), "\"code\":-32601") == true
+  contains(ask("tools/call", ""), "\"code\":-32602") == true
+  contains(ask("tools/call", "\"name\":\"delete_all\",\"arguments\":{},"), "\"code\":-32602,\"message\":\"Unknown tool: delete_all\"") == true
+  contains(to_json(read_mcp("to nie json", shop())), "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700") == true
+  contains(to_json(read_mcp("{\"method\":\"tools/list\"}", shop())), "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600") == true
+
+test Inna wersja protokołu dostaje listę obsługiwanych
+  old = to_json(read_mcp("{\"id\":\"a\",\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2030-01-01\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}", shop()))
+  old == "{\"jsonrpc\":\"2.0\",\"id\":\"a\",\"error\":{\"code\":-32022,\"message\":\"Unsupported protocol version\",\"data\":{\"supported\":[\"2026-07-28\"],\"requested\":\"2030-01-01\"}}}"
+
+test Prośba bez wersji albo bez możliwości klienta to błąd z numerem wersji
+  contains(to_json(read_mcp("{\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}", shop())), "\"code\":-32602,\"message\":\"params._meta must have protocolVersion and clientCapabilities. This server supports MCP 2026-07-28\"") == true
+  contains(to_json(read_mcp("{\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}}}", shop())), "-32602") == true
+  contains(to_json(read_mcp("{\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/clientCapabilities\":{}}}}", shop())), "-32602") == true
+
+test Kod 404 jest tylko dla nieznanej metody
+  meta = "{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}"
+  unknown = read_mcp("{\"id\":1,\"method\":\"resources/list\",\"params\":" + meta + "}", shop()) as McpError or return false
+  unknown_method(unknown) == true
+  broken = read_mcp("to nie json", shop()) as McpError or return false
+  unknown_method(broken) == false

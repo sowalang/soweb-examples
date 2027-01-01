@@ -1,0 +1,64 @@
+test Claude poznaje serwer i narzędzia bez pytania bazy
+  about = page(handle(ask("server/discover", ""), db, terminal))
+  contains(about, "człowiek zatwierdza je na stronie /proposals") == true
+  contains(about, "\"name\":\"clients\",\"version\":\"1.0.0\"") == true
+  tools = page(handle(ask("tools/list", ""), db, terminal))
+  contains(tools, "\"name\":\"find_clients\"") == true
+  contains(tools, "\"required\":[\"id\",\"name\",\"nip\",\"email\"]") == true
+
+test Tylko szukanie jest oznaczone jako odczyt, a żadne narzędzie jako niszczące
+  tools = split(page(handle(ask("tools/list", ""), db, terminal)), "\"inputSchema\"")
+  len(tools) == 5
+  contains(at(tools, 1), "\"readOnlyHint\":true") == true
+  tools.filter(t => contains(t, "\"readOnlyHint\":false")).map(t => 1) == [1, 1, 1]
+  tools.filter(t => contains(t, "\"destructiveHint\":true")) == []
+  contains(at(tools, 3), "\"type\":\"integer\",\"description\":\"Numer klienta z find_clients\",\"minimum\":1}") == true
+
+test Claude szuka klientów od razu
+  found = page(handle(use_tool("find_clients", "{\"search\":\" lis & syn \"}"), db, terminal))
+  contains(found, "Lis & Syn") == true
+  contains(found, "\"type\":\"text\"") == true
+  contains(found, "\"isError\":false") == true
+
+test Zmiana od Claude'a tylko czeka na człowieka
+  added = page(handle(use_tool("add_client", "{\"name\":\"Sowa\",\"nip\":\"123-456-32-18\",\"email\":\"a@sowa.pl\"}"), db, terminal))
+  contains(added, "propozycję nr 1") == true
+  contains(added, "/proposals/1.") == true
+  changed = page(handle(use_tool("change_client", "{\"id\":1,\"name\":\"Sowa\",\"nip\":\"1234563218\",\"email\":\"a@sowa.pl\"}"), db, terminal))
+  contains(changed, "propozycję nr 2") == true
+  deleted = page(handle(use_tool("delete_client", "{\"id\":1}"), db, terminal))
+  contains(deleted, "propozycję nr 3") == true
+
+test Złe dane od Claude'a wracają z wyjaśnieniem
+  wrong = page(handle(use_tool("add_client", "{\"name\":\"Sowa\",\"nip\":\"123\",\"email\":\"zly\"}"), db, terminal))
+  contains(wrong, error_message(BadNip) + " " + error_message(BadEmail)) == true
+  contains(wrong, "\"isError\":true") == true
+  contains(page(handle(use_tool("add_client", "{\"name\":\"Sowa\"}"), db, terminal)), "Podaj name, nip i email") == true
+  contains(page(handle(use_tool("delete_client", "{\"id\":\"1\"}"), db, terminal)), "Podaj id") == true
+  contains(page(handle(use_tool("find_clients", "{}"), db, terminal)), "Podaj search") == true
+
+test Claude dowiaduje się, że klienta nie ma
+  r = page(handle(use_tool("delete_client", "{\"id\":9}"), db, terminal))
+  contains(r, "Nie ma klienta o tym numerze") == true
+  contains(r, "\"isError\":true") == true
+  contains(page(handle(use_tool("change_client", "{\"id\":9,\"name\":\"Sowa\",\"nip\":\"1234563218\",\"email\":\"a@sowa.pl\"}"), db, terminal)), "Nie ma klienta") == true
+
+test Prośby spoza protokołu mają kody HTTP z MCP
+  unknown = handle(ask("resources/list", ""), db, terminal)
+  unknown is NotFound
+  contains(page(unknown), "-32601") == true
+  tool = handle(use_tool("delete_all", "{}"), db, terminal)
+  tool is BadRequest
+  contains(page(tool), "-32602") == true
+  handle(send_form("/mcp", "to nie json"), db, terminal) is BadRequest
+
+test Narzędzie spoza listy nic nie robi
+  read_tool("delete_all", "{}") == WrongArguments(message: "Nie ma narzędzia delete_all.")
+
+test Gdy baza nie działa, Claude dostaje błąd bez szczegółów
+  down = handle(use_tool("find_clients", "{\"search\":\"awaria\"}"), db, terminal)
+  down is Unavailable
+  contains(page(down), "-32603") == true
+  refused = handle(use_tool("find_clients", "{\"search\":\"nieznane\"}"), db, terminal)
+  refused is InternalServerError
+  contains(page(refused), "atrapa") == false

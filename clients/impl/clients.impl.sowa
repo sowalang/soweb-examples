@@ -1,0 +1,14 @@
+fn read_client(form: ClientForm) -> ClientData | WrongFields
+  name = trim(form.name)
+  nip = remove(remove(form.nip, "-"), " ")
+  email = trim(form.email)
+  var errors = []
+  if not (name is ClientName)
+    errors = errors + [BadName]
+  if not (nip is Nip)
+    errors = errors + [BadNip]
+  if not (email is Email)
+    errors = errors + [BadEmail]
+  if len(errors) > 0
+    return WrongFields(errors: errors)
+  return ClientData(name: name, nip: nip, email: email)

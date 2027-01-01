@@ -1,0 +1,101 @@
+type McpRequest
+  id: McpId
+  method: String
+  params: Map<String, Json>
+
+type ToolParams
+  name: String
+  arguments: Map<String, Json>
+
+fn read_mcp(body: String, server: McpServer) -> ToolCall | McpReply | McpError
+  message = body as Map<String, Json> or return mcp_error(NoField, -32700, "Parse error: the body must be a JSON object", NoField)
+  req = to_json(message) as McpRequest or return mcp_error(NoField, -32600, "Invalid request: id, method and params are required", NoField)
+  match protocol(req.params)
+    "2026-07-28" => return answer(req, server)
+    String other => return wrong_version(req.id, other)
+    NoKey => return mcp_error(req.id, -32602, "params._meta must have protocolVersion and clientCapabilities. This server supports MCP 2026-07-28", NoField)
+
+fn protocol(params: Map<String, Json>) -> String | NoKey
+  match get(params, "_meta")
+    Map meta =>
+      if not has_key(meta, "io.modelcontextprotocol/clientCapabilities")
+        return NoKey
+      match get(meta, "io.modelcontextprotocol/protocolVersion")
+        String version => return version
+        _ => return NoKey
+    _ => return NoKey
+
+fn answer(req: McpRequest, server: McpServer) -> ToolCall | McpReply | McpError
+  match req.method
+    "server/discover" => return reply(req.id, discovery(server), server)
+    "tools/list"      => return reply(req.id, tool_list(server), server)
+    "tools/call"      => return call_tool(req, server)
+    _ => return mcp_error(req.id, -32601, "Method not found", NoField)
+
+fn call_tool(req: McpRequest, server: McpServer) -> ToolCall | McpError
+  call = to_json(req.params) as ToolParams or return mcp_error(req.id, -32602, "Invalid params: name and arguments are required", NoField)
+  if not contains(server.tools.map(t => t.name), call.name)
+    return mcp_error(req.id, -32602, "Unknown tool: " + call.name, NoField)
+  return ToolCall(id: req.id, tool: call.name, arguments: to_json(call.arguments))
+
+fn tool_result(call: ToolCall, text: String, server: McpServer) -> McpReply
+  return tool_answer(call, text, false, server)
+
+fn tool_refusal(call: ToolCall, text: String, server: McpServer) -> McpReply
+  return tool_answer(call, text, true, server)
+
+fn tool_failure(call: ToolCall, text: String) -> McpError
+  return mcp_error(call.id, -32603, text, NoField)
+
+fn unknown_method(error: McpError) -> Bool
+  return error.error.code == -32601
+
+fn mcp_error(id: McpId | NoField, code: Int, message: String, data: Map<String, Json> | NoField) -> McpError
+  return McpError(jsonrpc: "2.0", id: id, error: McpProblem(code: code, message: message, data: data))
+
+fn wrong_version(id: McpId, version: String) -> McpError
+  data = set(set(empty_map(), "supported", ["2026-07-28"]), "requested", version)
+  return mcp_error(id, -32022, "Unsupported protocol version", data)
+
+fn tool_answer(call: ToolCall, text: String, failed: Bool, server: McpServer) -> McpReply
+  content = set(set(empty_map(), "type", "text"), "text", text)
+  return reply(call.id, set(set(empty_map(), "content", [content]), "isError", failed), server)
+
+fn reply(id: McpId, result: Map<String, Json>, server: McpServer) -> McpReply
+  info = set(set(empty_map(), "name", server.name), "version", server.version)
+  meta = set(empty_map(), "io.modelcontextprotocol/serverInfo", info)
+  return McpReply(jsonrpc: "2.0", id: id, result: set(set(result, "resultType", "complete"), "_meta", meta))
+
+fn discovery(server: McpServer) -> Map<String, Json>
+  var d = set(empty_map(), "supportedVersions", ["2026-07-28"])
+  d = set(d, "capabilities", set(empty_map(), "tools", empty_map()))
+  return cached(set(d, "instructions", server.instructions))
+
+fn tool_list(server: McpServer) -> Map<String, Json>
+  return cached(set(empty_map(), "tools", server.tools.map(t => tool_json(t))))
+
+fn tool_json(tool: Tool) -> Json
+  hints = set(set(empty_map(), "readOnlyHint", tool.effect == OnlyReads), "destructiveHint", false)
+  about = set(set(empty_map(), "name", tool.name), "description", tool.description)
+  return set(set(about, "inputSchema", schema(tool.fields)), "annotations", hints)
+
+fn schema(fields: List<Field>) -> Json
+  var properties = empty_map()
+  for f in fields
+    properties = set(properties, f.name, field_json(f))
+  return set(set(set(empty_map(), "type", "object"), "properties", properties), "required", fields.map(f => f.name))
+
+fn field_json(field: Field) -> Json
+  match field
+    TextField f => return described("string", f.description)
+    IntField f  => return set(described("integer", f.description), "minimum", f.min)
+
+fn described(kind: String, description: String) -> Map<String, Json>
+  return set(set(empty_map(), "type", kind), "description", description)
+
+// Klient może pamiętać odpowiedź przez pięć minut.
+fn cached(result: Map<String, Json>) -> Map<String, Json>
+  return set(set(result, "ttlMs", 300000), "cacheScope", "public")
+
+fn set(map: Map<String, Json>, key: String, value: Json) -> Map<String, Json>
+  return put(map, key, value)

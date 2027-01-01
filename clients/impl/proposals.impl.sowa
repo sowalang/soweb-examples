@@ -1,0 +1,60 @@
+type StoredProposal
+  id: ProposalId
+  action: String
+
+type StoredAction
+  action: Action
+
+fn propose(action: Action, db: Tcp) -> Proposal | NoClient | StoreError
+  match action
+    AddClient      => return try save_proposal(action, db)
+    ChangeClient a => try find_client(a.id, db)
+    DeleteClient a => try find_client(a.id, db)
+  return try save_proposal(action, db)
+
+fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
+  return try read_proposals(try postgres.query(waiting_sql(), [], db))
+
+fn find_proposal(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
+  return try only_proposal(try postgres.query(proposal_sql(), [id], db))
+
+// Najpierw akcja, potem usunięcie propozycji. Drugie kliknięcie niczego nie zepsuje: NIP jest jeden,
+// zmiana daje to samo, a usuniętego klienta już nie ma.
+fn approve(id: ProposalId, db: Tcp) -> Client | NoProposal | NoClient | NipTaken | StoreError
+  proposal = try find_proposal(id, db)
+  client = try perform(proposal.action, db)
+  try postgres.query(close_sql(), [id], db)
+  return client
+
+fn reject(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
+  return try only_proposal(try postgres.query(close_sql(), [id], db))
+
+fn save_proposal(action: Action, db: Tcp) -> Proposal | StoreError
+  match try read_proposals(try postgres.query(propose_sql(), [to_json(StoredAction(action: action))], db))
+    [proposal] => return proposal
+    _ => return BadRow
+
+fn only_proposal(rows: postgres.Rows) -> Proposal | NoProposal | StoreError
+  match try read_proposals(rows)
+    [proposal] => return proposal
+    _ => return NoProposal
+
+fn read_proposals(rows: postgres.Rows) -> List<Proposal> | StoreError
+  stored = postgres.json(rows) as List<StoredProposal> or return BadRow
+  var proposals = []
+  for s in stored
+    saved = s.action as StoredAction or return BadRow
+    proposals = proposals + [Proposal(id: s.id, action: saved.action)]
+  return proposals
+
+fn waiting_sql() -> String
+  return "select id, action from proposals order by id limit 100"
+
+fn proposal_sql() -> String
+  return "select id, action from proposals where id = $1"
+
+fn propose_sql() -> String
+  return "insert into proposals (action) values ($1) returning id, action"
+
+fn close_sql() -> String
+  return "delete from proposals where id = $1 returning id, action"

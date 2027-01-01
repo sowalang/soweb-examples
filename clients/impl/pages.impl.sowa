@@ -1,0 +1,165 @@
+fn show(screen: Screen) -> Html
+  match screen
+    ListScreen s  => return list_page(s.clients, s.search)
+    FormScreen s  => return form_page(s.target, s.form, s.errors)
+    ProposalsScreen s => return proposals_page(s.proposals)
+    ProposalScreen s  => return proposal_page(s.proposal, s.before, s.errors)
+    MissingScreen => return layout("Nie ma takiej strony", back_link())
+    BrokenScreen  => return layout("Coś się zepsuło", html"<p>Nie udało się połączyć z bazą albo odczytać danych. Spróbuj ponownie za chwilę.</p>")
+
+fn error_message(error: FieldError) -> String
+  match error
+    BadName  => return "Podaj nazwę, najwyżej 200 znaków."
+    BadNip   => return "To nie jest poprawny NIP."
+    BadEmail => return "To nie jest poprawny adres e-mail."
+    NipTaken => return "Klient z tym NIP-em już jest na liście."
+
+fn layout(title: String, content: Html) -> Html
+  return html"
+    <!doctype html>
+    <html lang="pl">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title}</title>
+    <link rel="stylesheet" href="/style.css">
+    <main>
+      <h1>{title}</h1>
+      {content}
+    </main>
+    </html>
+    "
+
+fn list_page(clients: List<Client>, search: String) -> Html
+  rows = clients.map(c => html"
+    <tr>
+      <td><a href="/clients/{c.id}">{c.name}</a></td>
+      <td>{c.nip}</td>
+      <td>{c.email}</td>
+    </tr>
+    ")
+  return layout("Klienci", html"
+    <form class="search" action="/">
+      <input type="search" name="q" value="{search}" aria-label="Szukaj" placeholder="Nazwa albo NIP">
+      <button>Szukaj</button>
+      <a class="button" href="/clients/new">Dodaj klienta</a>
+      <a class="button" href="/proposals">Propozycje od AI</a>
+    </form>
+    <table>
+      <thead><tr><th>Nazwa</th><th>NIP</th><th>E-mail</th></tr></thead>
+      <tbody>{rows}</tbody>
+    </table>
+    <p class="note">{list_note(len(clients), search)}</p>
+    ")
+
+fn list_note(count: Int, search: String) -> String
+  if count == 100
+    return "Widać pierwszych 100 klientów. Resztę znajdziesz wyszukiwarką."
+  if count > 0
+    return "Liczba klientów: " + to_string(count)
+  if search == ""
+    return "Nie ma jeszcze żadnego klienta."
+  return "Nikt nie pasuje do wyszukiwania."
+
+fn form_page(target: FormTarget, form: ClientForm, errors: List<FieldError>) -> Html
+  fields = html"
+    {field("name", "Nazwa", form.name, errors.filter(e => e == BadName))}
+    {field("nip", "NIP", form.nip, errors.filter(e => e == BadNip || e == NipTaken))}
+    {field("email", "E-mail", form.email, errors.filter(e => e == BadEmail))}
+    <p><button>Zapisz</button></p>
+    "
+  match target
+    NewClient => return layout("Nowy klient", html"
+      <form method="post" action="/clients">{fields}</form>
+      {back_link()}
+      ")
+    OldClient c => return layout("Klient", html"
+      <form method="post" action="/clients/{c.id}">{fields}</form>
+      <form method="post" action="/clients/{c.id}/delete"><button class="danger">Usuń klienta</button></form>
+      {back_link()}
+      ")
+
+fn field(name: String, label: String, value: String, errors: List<FieldError>) -> Html
+  messages = errors.map(e => html"<strong>{error_message(e)}</strong>")
+  return html"
+    <label>{label} <input name="{name}" value="{value}">{messages}</label>
+    "
+
+fn proposals_page(proposals: List<Proposal>) -> Html
+  items = proposals.map(p => html"
+    <li><a href="/proposals/{p.id}">{action_title(p.action)}</a></li>
+    ")
+  return layout("Propozycje od AI", html"
+    <ul>{items}</ul>
+    <p class="note">{proposals_note(len(proposals))}</p>
+    {back_link()}
+    ")
+
+fn proposals_note(count: Int) -> String
+  if count == 0
+    return "Nic nie czeka na zatwierdzenie."
+  return "Żadna z tych zmian nie jest jeszcze zapisana."
+
+fn action_title(action: Action) -> String
+  match action
+    AddClient a    => return "Dodać klienta: " + a.data.name
+    ChangeClient a => return "Zmienić klienta nr " + to_string(a.id) + ": " + a.data.name
+    DeleteClient a => return "Usunąć klienta nr " + to_string(a.id)
+
+fn proposal_page(proposal: Proposal, before: Client | NoClient, errors: List<FieldError>) -> Html
+  messages = errors.map(e => html"<p class='error'>{error_message(e)}</p>")
+  return layout(action_title(proposal.action), html"
+    {proposal_changes(proposal.action, before)}
+    {messages}
+    {proposal_buttons(proposal, before)}
+    <p><a href="/proposals">Wróć do propozycji</a></p>
+    ")
+
+fn proposal_changes(action: Action, before: Client | NoClient) -> Html
+  old = client_form(before)
+  match action
+    AddClient a    => return changes_table(old, data_form(a.data))
+    ChangeClient a => return changes_table(old, data_form(a.data))
+    DeleteClient   => return changes_table(old, ClientForm(name: "", nip: "", email: ""))
+
+fn changes_table(old: ClientForm, new: ClientForm) -> Html
+  return html"
+    <table>
+      <thead><tr><th>Pole</th><th>Teraz</th><th>Po zatwierdzeniu</th></tr></thead>
+      <tbody>
+        {change_row("Nazwa", old.name, new.name)}
+        {change_row("NIP", old.nip, new.nip)}
+        {change_row("E-mail", old.email, new.email)}
+      </tbody>
+    </table>
+    "
+
+fn change_row(label: String, old: String, new: String) -> Html
+  if old == new
+    return html"<tr><td>{label}</td><td>{old}</td><td>{new}</td></tr>"
+  return html"<tr class='changed'><td>{label}</td><td>{old}</td><td>{new}</td></tr>"
+
+fn proposal_buttons(proposal: Proposal, before: Client | NoClient) -> Html
+  reject_button = html"
+    <form method="post" action="/proposals/{proposal.id}/reject"><button class="danger">Odrzuć</button></form>
+    "
+  if before == NoClient && not (proposal.action is AddClient)
+    return html"<p class='error'>Tego klienta już nie ma, więc propozycję można tylko odrzucić.</p>{reject_button}"
+  return html"
+    <div class="search">
+      <form method="post" action="/proposals/{proposal.id}/approve"><button>Zatwierdź</button></form>
+      {reject_button}
+    </div>
+    "
+
+fn client_form(client: Client | NoClient) -> ClientForm
+  match client
+    Client c => return ClientForm(name: c.name, nip: c.nip, email: c.email)
+    NoClient => return ClientForm(name: "", nip: "", email: "")
+
+fn data_form(data: ClientData) -> ClientForm
+  return ClientForm(name: data.name, nip: data.nip, email: data.email)
+
+fn back_link() -> Html
+  return html"
+    <p><a href="/">Wróć do listy klientów</a></p>
+    "

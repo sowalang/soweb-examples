@@ -1,0 +1,173 @@
+type SearchForm
+  q: String
+
+fn main(db: Tcp, web: Server, terminal: Terminal)
+  match create_tables(db)
+    TablesReady => web.serve(req => handle(req, db, terminal))
+    StoreError e =>
+      terminal.write_error(reason(e) + "\n")
+      terminal.exit(1)
+
+fn handle(req: Request, db: Tcp, terminal: Terminal) -> Response
+  match req.method, segments(req.path)
+    Get,  []                        => return get_list(req.query, db, terminal)
+    Get,  ["clients", "new"]        => return Ok(body: show(form_screen(NewClient, empty_form(), [])))
+    Post, ["clients"]               => return post_form(NewClient, req.body, db, terminal)
+    Get,  ["clients", id]           => return get_client(id, db, terminal)
+    Post, ["clients", id]           => return post_client(id, req.body, db, terminal)
+    Post, ["clients", id, "delete"] => return post_delete(id, db, terminal)
+    Get,  ["proposals"]                => return get_proposals(db, terminal)
+    Get,  ["proposals", id]            => return get_proposal(id, db, terminal)
+    Post, ["proposals", id, "approve"] => return post_approve(id, db, terminal)
+    Post, ["proposals", id, "reject"]  => return post_reject(id, db, terminal)
+    Post, ["mcp"]                      => return post_mcp(req.body, db, terminal)
+    _ => return missing()
+
+fn get_list(query: String, db: Tcp, terminal: Terminal) -> Response
+  search = trim((query as SearchForm or SearchForm(q: "")).q)
+  match find_clients(search, db)
+    List clients => return Ok(body: show(ListScreen(clients: clients, search: search)))
+    StoreError e => return broken(e, terminal)
+
+fn get_client(text: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as ClientId or return missing()
+  match find_client(id, db)
+    Client c     => return Ok(body: show(form_screen(OldClient(id: id), ClientForm(name: c.name, nip: c.nip, email: c.email), [])))
+    NoClient     => return missing()
+    StoreError e => return broken(e, terminal)
+
+fn post_client(text: String, body: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as ClientId or return missing()
+  return post_form(OldClient(id: id), body, db, terminal)
+
+// Błędny formularz wraca na ekran z tym, co wpisano. Po zapisie jest przekierowanie,
+// więc odświeżenie strony nie zapisze klienta drugi raz.
+fn post_form(target: FormTarget, body: String, db: Tcp, terminal: Terminal) -> Response
+  form = body as ClientForm or return wrong_form(target, empty_form(), [])
+  match read_client(form)
+    WrongFields w => return wrong_form(target, form, w.errors)
+    ClientData data =>
+      match perform(save_action(target, data), db)
+        Client       => return Redirect(to: "/")
+        NoClient     => return missing()
+        NipTaken     => return wrong_form(target, form, [NipTaken])
+        StoreError e => return broken(e, terminal)
+
+fn post_delete(text: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as ClientId or return missing()
+  match perform(DeleteClient(id: id), db)
+    Client       => return Redirect(to: "/")
+    NoClient     => return missing()
+    NipTaken     => return missing()
+    StoreError e => return broken(e, terminal)
+
+fn get_proposals(db: Tcp, terminal: Terminal) -> Response
+  match waiting_proposals(db)
+    List proposals => return Ok(body: show(ProposalsScreen(proposals: proposals)))
+    StoreError e   => return broken(e, terminal)
+
+fn get_proposal(text: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as ProposalId or return missing()
+  match proposal_screen(id, [], db)
+    Screen screen => return Ok(body: show(screen))
+    NoProposal    => return missing()
+    StoreError e  => return broken(e, terminal)
+
+// Nieudana akcja wraca na ekran propozycji z powodem, a człowiek może ją odrzucić.
+fn post_approve(text: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as ProposalId or return missing()
+  match approve(id, db)
+    Client       => return Redirect(to: "/proposals")
+    NoProposal   => return missing()
+    NoClient     => return unapproved(id, [], db, terminal)
+    NipTaken     => return unapproved(id, [NipTaken], db, terminal)
+    StoreError e => return broken(e, terminal)
+
+fn unapproved(id: ProposalId, errors: List<FieldError>, db: Tcp, terminal: Terminal) -> Response
+  match proposal_screen(id, errors, db)
+    Screen screen => return BadRequest(body: show(screen))
+    NoProposal    => return missing()
+    StoreError e  => return broken(e, terminal)
+
+fn post_reject(text: String, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as ProposalId or return missing()
+  match reject(id, db)
+    Proposal     => return Redirect(to: "/proposals")
+    NoProposal   => return missing()
+    StoreError e => return broken(e, terminal)
+
+fn proposal_screen(id: ProposalId, errors: List<FieldError>, db: Tcp) -> Screen | NoProposal | StoreError
+  proposal = try find_proposal(id, db)
+  match client_before(proposal.action, db)
+    Client c     => return ProposalScreen(proposal: proposal, before: c, errors: errors)
+    NoClient     => return ProposalScreen(proposal: proposal, before: NoClient, errors: errors)
+    StoreError e => return e
+
+fn client_before(action: Action, db: Tcp) -> Client | NoClient | StoreError
+  match action
+    AddClient      => return NoClient
+    ChangeClient a => return find_client(a.id, db)
+    DeleteClient a => return find_client(a.id, db)
+
+fn post_mcp(body: String, db: Tcp, terminal: Terminal) -> Response
+  match soweb.read_mcp(body, ai_server())
+    soweb.McpReply r => return Ok(body: r)
+    soweb.McpError e =>
+      if soweb.unknown_method(e)
+        return NotFound(body: e)
+      return BadRequest(body: e)
+    soweb.ToolCall call =>
+      match read_tool(call.tool, call.arguments)
+        SearchClients s  => return ai_search(call, s.search, db, terminal)
+        ProposeAction p  => return ai_propose(call, p.action, db, terminal)
+        WrongArguments w => return refused(call, w.message)
+
+fn ai_search(call: soweb.ToolCall, search: String, db: Tcp, terminal: Terminal) -> Response
+  match find_clients(search, db)
+    List clients => return Ok(body: soweb.tool_result(call, to_json(clients), ai_server()))
+    StoreError e => return ai_broken(call, e, terminal)
+
+fn ai_propose(call: soweb.ToolCall, action: Action, db: Tcp, terminal: Terminal) -> Response
+  match propose(action, db)
+    Proposal p   => return Ok(body: soweb.tool_result(call, "Zapisano propozycję nr " + to_string(p.id) + ". Nic się jeszcze nie zmieniło: człowiek musi ją zatwierdzić na stronie /proposals/" + to_string(p.id) + ".", ai_server()))
+    NoClient     => return refused(call, "Nie ma klienta o tym numerze. Znajdź numer przez find_clients.")
+    StoreError e => return ai_broken(call, e, terminal)
+
+fn refused(call: soweb.ToolCall, text: String) -> Response
+  return Ok(body: soweb.tool_refusal(call, text, ai_server()))
+
+fn ai_broken(call: soweb.ToolCall, e: StoreError, terminal: Terminal) -> Response
+  terminal.write_error(reason(e) + "\n")
+  error = soweb.tool_failure(call, "Baza danych nie działa. Spróbuj później.")
+  match e
+    TcpError => return Unavailable(body: error)
+    _ => return InternalServerError(body: error)
+
+fn save_action(target: FormTarget, data: ClientData) -> Action
+  match target
+    NewClient   => return AddClient(data: data)
+    OldClient c => return ChangeClient(id: c.id, data: data)
+
+fn empty_form() -> ClientForm
+  return ClientForm(name: "", nip: "", email: "")
+
+fn form_screen(target: FormTarget, form: ClientForm, errors: List<FieldError>) -> Screen
+  return FormScreen(target: target, form: form, errors: errors)
+
+fn wrong_form(target: FormTarget, form: ClientForm, errors: List<FieldError>) -> Response
+  return BadRequest(body: show(form_screen(target, form, errors)))
+
+fn missing() -> Response
+  return NotFound(body: show(MissingScreen))
+
+fn broken(e: StoreError, terminal: Terminal) -> Response
+  terminal.write_error(reason(e) + "\n")
+  match e
+    TcpError => return Unavailable(body: show(BrokenScreen))
+    _ => return InternalServerError(body: show(BrokenScreen))
+
+fn reason(e: StoreError) -> String
+  match e
+    TcpError => return "baza nie odpowiada"
+    postgres.QueryFailed q => return "baza odmówiła: " + q.code + " " + q.message
+    BadRow => return "tabela clients albo proposals ma inne kolumny albo błędne dane"

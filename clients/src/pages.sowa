@@ -1,0 +1,18 @@
+desc Ekrany aplikacji. Ekran to dane, a {show} robi z nich stronę.
+
+type FormTarget = NewClient | OldClient(id: ClientId)
+  desc Czyj to formularz: nowego klienta czy już zapisanego.
+
+type Screen = ListScreen(clients: List<Client>, search: String)
+  | FormScreen(target: FormTarget, form: ClientForm, errors: List<FieldError>)
+  | ProposalsScreen(proposals: List<Proposal>)
+  | ProposalScreen(proposal: Proposal, before: Client | NoClient, errors: List<FieldError>)
+  | MissingScreen | BrokenScreen
+  desc `before` to klient w bazie teraz, żeby człowiek widział, co się zmieni.
+
+fn show(screen: Screen) -> Html
+  desc Nie ma żadnych uprawnień, więc z tych samych danych zawsze powstaje ta sama strona.
+  property not contains(to_string(show(screen)), "<script")
+
+fn error_message(error: FieldError) -> String
+  example error_message(NipTaken) == "Klient z tym NIP-em już jest na liście."

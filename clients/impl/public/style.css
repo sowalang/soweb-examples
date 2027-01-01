@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; --line: light-dark(#d9dde3, #3a3f47); --accent: light-dark(#1d5fd1, #7fb0ff); --bad: light-dark(#b3261e, #ff9a92); }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 52rem; margin: 0 auto; padding: 2rem 1rem; }
+a { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .5rem; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+input, button, .button { font: inherit; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: .4rem; }
+button, .button { background: transparent; color: var(--accent); text-decoration: none; cursor: pointer; }
+label { display: block; margin-bottom: 1rem; }
+label input { display: block; box-sizing: border-box; width: 100%; max-width: 28rem; }
+label strong { display: block; color: var(--bad); font-weight: normal; }
+.search { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.search input { flex: 1 1 14rem; }
+.danger { color: var(--bad); }
+.error { color: var(--bad); }
+.changed td { font-weight: 600; }
+table + .search { margin-top: 1rem; }
