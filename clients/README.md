@@ -28,7 +28,7 @@ Potem napisz np. „zmień Borsukowi e-mail na biuro@borsuk.pl”. Claude od raz
 
 ![Propozycja zmiany e-maila z przyciskami Zatwierdź i Odrzuć](approval.png)
 
-Serwer mówi protokołem MCP w wersji 2026-07-28. Starsze programy, które zaczynają od `initialize`, dostaną błąd z numerem tej wersji.
+Serwer mówi protokołem MCP w wersji 2026-07-28. Starsze programy, które zaczynają od `initialize`, dostaną błąd z numerem tej wersji. Strona w przeglądarce narzędzi nie użyje: dostanie 403.
 
 ## Na co patrzeć
 
@@ -42,9 +42,9 @@ Serwer mówi protokołem MCP w wersji 2026-07-28. Starsze programy, które zaczy
 
 ## Czego nie ma
 
-Logowania i ochrony przed wysłaniem formularza z obcej strony: program nie widzi jeszcze [ciasteczek ani nagłówków](https://github.com/sowalang/sowa/blob/main/docs/rationale-2027.md). Serwer słucha więc tylko na tym komputerze i nie nadaje się do wystawienia w sieci.
+Logowania. Serwer słucha więc tylko na tym komputerze i nie nadaje się do wystawienia w sieci. Formularze z obcych stron odrzuca [sam serwer Sowy](https://github.com/sowalang/sowa/blob/main/docs/design.md#żądania-z-obcej-strony).
 
-Bez logowania serwer nie wie też, kto klika „Zatwierdź”. Claude, który ma tylko narzędzia z MCP, tego nie zrobi, ale agent z dostępem do terminala mógłby wysłać to żądanie sam.
+Bez logowania serwer nie wie, kto klika „Zatwierdź”. Claude, który ma tylko narzędzia z MCP, tego nie zrobi, ale agent z dostępem do terminala mógłby wysłać to żądanie sam.
 
 ## Sprawdzenie
 

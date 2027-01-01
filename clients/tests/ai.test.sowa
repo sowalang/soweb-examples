@@ -52,6 +52,21 @@ test Prośby spoza protokołu mają kody HTTP z MCP
   contains(page(tool), "-32602") == true
   handle(send_form("/mcp", "to nie json"), db, terminal) is BadRequest
 
+test Strona w przeglądarce nie użyje narzędzi, nawet spod adresu aplikacji
+  req = use_tool("find_clients", "{\"search\":\"\"}")
+  handle(req, db, terminal) is Ok
+  handle(req with headers: (req.headers with origin: "http://127.0.0.1:7777"), db, terminal) is Forbidden
+  handle(req with headers: (req.headers with origin: "https://example.com"), db, terminal) is Forbidden
+
+test Nagłówek, który mówi co innego niż treść, to błąd
+  req = use_tool("delete_client", "{\"id\":1}")
+  other = handle(req with headers: (req.headers with mcp_name: "find_clients"), db, terminal)
+  other is BadRequest
+  contains(page(other), "-32020") == true
+
+test Adres dla AI przyjmuje tylko POST
+  handle(get_page("/mcp", ""), db, terminal) == MethodNotAllowed(allow: [Post])
+
 test Narzędzie spoza listy nic nie robi
   read_tool("delete_all", "{}") == WrongArguments(message: "Nie ma narzędzia delete_all.")
 

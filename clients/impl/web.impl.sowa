@@ -20,7 +20,8 @@ fn handle(req: Request, db: Tcp, terminal: Terminal) -> Response
     Get,  ["proposals", id]            => return get_proposal(id, db, terminal)
     Post, ["proposals", id, "approve"] => return post_approve(id, db, terminal)
     Post, ["proposals", id, "reject"]  => return post_reject(id, db, terminal)
-    Post, ["mcp"]                      => return post_mcp(req.body, db, terminal)
+    Post, ["mcp"]                      => return post_mcp(req, db, terminal)
+    _,    ["mcp"]                      => return MethodNotAllowed(allow: [Post])
     _ => return missing()
 
 fn get_list(query: String, db: Tcp, terminal: Terminal) -> Response
@@ -109,9 +110,10 @@ fn client_before(action: Action, db: Tcp) -> Client | NoClient | StoreError
     ChangeClient a => return find_client(a.id, db)
     DeleteClient a => return find_client(a.id, db)
 
-fn post_mcp(body: String, db: Tcp, terminal: Terminal) -> Response
-  match soweb.read_mcp(body, ai_server())
+fn post_mcp(req: Request, db: Tcp, terminal: Terminal) -> Response
+  match soweb.read_mcp_post(req.body, req.headers, ai_server())
     soweb.McpReply r => return Ok(body: r)
+    soweb.FromWebPage => return Forbidden(body: "Ten adres jest dla programów AI, a nie dla stron.")
     soweb.McpError e =>
       if soweb.unknown_method(e)
         return NotFound(body: e)

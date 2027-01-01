@@ -54,10 +54,13 @@ fn nip_taken() -> Bytes
   return bytes([69, 0, 0, 0, len(text) + 4]) + text + bytes([90, 0, 0, 0, 5, 73])
 
 fn get_page(path: String, query: String) -> Request
-  return Request(method: Get, path: path, query: query, body: "")
+  return Request(method: Get, path: path, query: query, body: "", headers: no_headers())
 
 fn send_form(path: String, body: String) -> Request
-  return Request(method: Post, path: path, query: "", body: body)
+  return Request(method: Post, path: path, query: "", body: body, headers: no_headers())
+
+fn no_headers() -> soweb.McpHeaders
+  return soweb.McpHeaders(origin: NoField, mcp_protocol_version: NoField, mcp_method: NoField, mcp_name: NoField)
 
 fn page(response: Response) -> String
   match response
@@ -75,12 +78,15 @@ fn page_text(body: Page) -> String
     soweb.McpError e => return to_json(e)
 
 // Prośba, jaką wysyła Claude: metoda, a w `params` pola narzędzia i dane wymagane przez protokół.
+// Nagłówki powtarzają to, co jest w treści.
 fn ask(method: String, fields: String) -> Request
   meta = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}"
-  return send_form("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{" + fields + meta + "}}")
+  req = send_form("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{" + fields + meta + "}}")
+  return req with headers: soweb.McpHeaders(origin: NoField, mcp_protocol_version: "2026-07-28", mcp_method: method, mcp_name: NoField)
 
 fn use_tool(name: String, arguments: String) -> Request
-  return ask("tools/call", "\"name\":\"" + name + "\",\"arguments\":" + arguments + ",")
+  req = ask("tools/call", "\"name\":\"" + name + "\",\"arguments\":" + arguments + ",")
+  return req with headers: (req.headers with mcp_name: name)
 
 // Akcje zapisane w tabeli proposals.
 fn add_sowa() -> String
