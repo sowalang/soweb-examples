@@ -27,7 +27,7 @@ fn page(screen: Screen) -> Html
     <title>Nowa faktura</title>
     <link rel="stylesheet" href="/style.css">
     <script type="module" src="/meter.js"></script>
-    {soweb.browser_screen(to_json(screen), show(screen))}
+    {soweb.browser_screen(to_json(screen), show(screen), soweb.Scripts(app: "/app.js", soweb: "/soweb.js"))}
     <output id="meter" aria-live="off"></output>
     </html>
     "
