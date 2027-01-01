@@ -1,0 +1,93 @@
+test Bez logowania każda strona prowadzi do formularza
+  login = Redirect(to: "/login", cookies: cookies(NoField))
+  for path in ["/", "/clients/1", "/clients/new", "/proposals", "/proposals/1", "/approvals", "/ai-key", "/nie-ma"]
+    handle_all(sent_by(get_page(path, ""), NoField), db, random, terminal) == login
+  for path in ["/clients", "/clients/1", "/clients/1/delete", "/proposals/1/approve", "/proposals/1/reject", "/ai-key", "/ai-key/delete"]
+    handle_all(sent_by(send_form(path, ""), NoField), db, random, terminal) == login
+  page(handle_all(sent_by(get_page("/login", ""), NoField), db, random, terminal)) == page(handle_all(get_page("/login", ""), db, random, terminal))
+
+test Dobre hasło zaczyna sesję
+  req = sent_by(send_form("/login", "email=Jan%40firma.pl&password=correct+horse+battery"), NoField)
+  handle_all(req, db, random, terminal) == Redirect(to: "/", cookies: cookies(jan_key()))
+
+test Złe hasło wraca na formularz z adresem, ale bez hasła
+  r = handle_all(send_form("/login", "email=jan%40firma.pl&password=tajne-haslo"), db, random, terminal)
+  r is BadRequest
+  contains(page(r), "Zły adres albo hasło.") == true
+  contains(page(r), "value=\"jan@firma.pl\"") == true
+  contains(page(r), "tajne-haslo") == false
+  handle_all(send_form("/login", ""), db, random, terminal) is BadRequest
+
+test Za dużo prób ma własny komunikat
+  contains(to_string(show(LoginScreen(email: "", refusals: [TooManyLogins]), LoggedOut)), "za 15 minut") == true
+
+test Wylogowanie usuwa ciasteczko
+  handle_all(send_form("/logout", ""), db, random, terminal) == Redirect(to: "/login", cookies: cookies(NoField))
+
+test Strona mówi, kto jest zalogowany
+  html = page(handle_all(get_page("/", ""), db, random, terminal))
+  contains(html, "<span>jan@firma.pl</span>") == true
+  contains(html, "action=\"/logout\"") == true
+  contains(page(handle(sent_by(get_page("/", ""), ola_key()), db, terminal)), "ola@firma.pl (tylko oglądanie)") == true
+  contains(page(handle_all(get_page("/login", ""), db, random, terminal)), "<nav>") == false
+
+test Viewer wszystko widzi, ale bez przycisków
+  list = page(handle(sent_by(get_page("/", ""), ola_key()), db, terminal))
+  contains(list, "Liczba klientów: 2") == true
+  contains(list, "/clients/new") == false
+  client = page(handle(sent_by(get_page("/clients/1", ""), ola_key()), db, terminal))
+  contains(client, "<td>Lis &amp; Syn</td>") == true
+  contains(client, "action=\"/clients") == false
+  proposal = page(handle(sent_by(get_page("/proposals/2", ""), ola_key()), db, terminal))
+  contains(proposal, "<td>Lis &amp; Syn</td><td>Sowa</td>") == true
+  contains(proposal, "action=\"/proposals") == false
+
+test Viewer niczego nie zmieni, nawet gdy sam wyśle formularz
+  for path in ["/clients", "/clients/1", "/clients/1/delete", "/proposals/1/approve", "/proposals/1/reject", "/nie-ma"]
+    handle(sent_by(send_form(path, "name=Sowa&nip=1234563218&email=a%40sowa.pl"), ola_key()), db, terminal) is Forbidden
+  r = handle(sent_by(get_page("/clients/new", ""), ola_key()), db, terminal)
+  r is Forbidden
+  contains(page(r), "z rolą Editor") == true
+
+test Nieznana rola w bazie to błąd danych, a nie dostęp
+  handle(sent_by(get_page("/", ""), ewa_key()), db, terminal) is InternalServerError
+  handle(sent_by(use_tool("find_clients", "{\"search\":\"\"}"), ewa_key()), db, terminal) is InternalServerError
+  handle_all(sent_by(get_page("/ai-key", ""), ewa_key()), db, random, terminal) is InternalServerError
+
+test Claude bez klucza nie dostaje niczego
+  req = use_tool("find_clients", "{\"search\":\"\"}")
+  handle(sent_by(req, NoField), db, terminal) is Unauthorized
+  // Samo ciasteczko z przeglądarki nie wystarcza.
+  handle(sent_by(req, NoField) with cookies: cookies(jan_key()), db, terminal) is Unauthorized
+  handle(req with cookies: cookies(NoField), db, terminal) is Ok
+
+test Claude osoby, która tylko ogląda, też może proponować
+  req = use_tool("change_client", "{\"id\":1,\"name\":\"Sowa\",\"nip\":\"1234563218\",\"email\":\"a@sowa.pl\"}")
+  contains(page(handle(sent_by(req, ola_key()), db, terminal)), "propozycję nr 10") == true
+
+test Klucz dla AI widać tylko raz, zaraz po zrobieniu
+  contains(page(handle_all(get_page("/ai-key", ""), db, random, terminal)), jan_key()) == false
+  contains(page(handle_all(send_form("/ai-key", ""), db, random, terminal)), "Authorization: Bearer " + jan_key()) == true
+  handle_all(send_form("/ai-key/delete", ""), db, random, terminal) == Redirect(to: "/ai-key", cookies: cookies(jan_key()))
+
+test Zatwierdzona propozycja mówi, kto ją zaproponował, kto zatwierdził i kiedy
+  html = page(handle(sent_by(get_page("/approvals", ""), ola_key()), db, terminal))
+  contains(html, "<td>Zmienić klienta nr 1: Sowa</td><td>ola@firma.pl</td><td>jan@firma.pl</td><td>2026-09-27 10:05:07</td>") == true
+  contains(to_string(show(ApprovalsScreen(approvals: []), jan())), "Nikt jeszcze niczego nie zatwierdził.") == true
+  contains(page(handle(get_page("/proposals/2", ""), db, terminal)), "w imieniu: ola@firma.pl") == true
+
+test Polecenia z terminala
+  read_command(["user", "ola@firma.pl", "Viewer"]) == SaveAccount(email: "ola@firma.pl", role: Viewer)
+  read_command(["user", "ola@firma.pl", "editor"]) == UnknownCommand
+  read_command(["user", "ola", "Viewer"]) == UnknownCommand
+  read_command(["user", "ola", "Editor"]) == UnknownCommand
+  read_command(["user", "ola@firma.pl"]) == UnknownCommand
+
+test Bez zalogowanej osoby nie ma menu ani przycisków
+  html = to_string(show(ListScreen(clients: [], search: ""), LoggedOut))
+  contains(html, "<nav>") == false
+  contains(html, "/clients/new") == false
+
+test Tytuł odróżnia nowego klienta od zapisanego
+  contains(page(handle(get_page("/clients/new", ""), db, terminal)), "<h1>Nowy klient</h1>") == true
+  contains(page(handle(get_page("/clients/1", ""), db, terminal)), "<h1>Klient</h1>") == true

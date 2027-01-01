@@ -3,12 +3,22 @@ desc Akcje zaproponowane przez AI. Czekają w bazie, aż zatwierdzi je człowiek
 type ProposalId = Int(α > 0)
 
 type Proposal
+  desc `proposed_by` to adres osoby, w której imieniu działało AI.
   id: ProposalId
   action: Action
+  proposed_by: String
+
+type Approval
+  desc Zatwierdzona propozycja. `approved_at` to czas w Polsce.
+  id: ProposalId
+  action: Action
+  proposed_by: String
+  approved_by: String
+  approved_at: DateTime
 
 type ProposalError = NoProposal
 
-fn propose(action: Action, db: Tcp) -> Proposal | NoClient | StoreError
+fn propose(action: Action, by: Person, db: Tcp) -> Proposal | NoClient | StoreError
   desc Zapisuje akcję, ale jej nie wykonuje. `NoClient`: nie ma klienta, którego akcja dotyczy.
 
 fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
@@ -16,8 +26,13 @@ fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
 
 fn find_proposal(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
 
-fn approve(id: ProposalId, db: Tcp) -> Client | NoProposal | NoClient | NipTaken | StoreError
-  desc Wykonuje akcję przez {perform} i usuwa propozycję. Gdy akcja się nie uda, propozycja zostaje.
+fn approve(id: ProposalId, by: Approver, db: Tcp) -> Client | NoProposal | NoClient | NipTaken | StoreError
+  desc
+    Wykonuje akcję przez {perform} i zapisuje, kto ją zatwierdził i kiedy. Gdy akcja się nie uda,
+    propozycja dalej czeka.
+
+fn approvals(db: Tcp) -> List<Approval>(len(value) <= 100) | StoreError
+  desc Ostatnio zatwierdzone propozycje, od najnowszej.
 
 fn reject(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
   desc Usuwa propozycję bez wykonania akcji.

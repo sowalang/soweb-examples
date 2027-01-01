@@ -11,7 +11,7 @@ test Wyszukiwanie bierze tekst z adresu i zostawia go w polu
   contains(page(handle(get_page("/", "q=nikt"), db, terminal)), "Nikt nie pasuje") == true
 
 test Dodanie klienta zapisuje dane i wraca na listę
-  handle(send_form("/clients", "name=Sowa&nip=123-456-32-18&email=a%40sowa.pl"), db, terminal) == Redirect(to: "/")
+  handle(send_form("/clients", "name=Sowa&nip=123-456-32-18&email=a%40sowa.pl"), db, terminal) == Redirect(to: "/", cookies: cookies(jan_key()))
 
 test Błędny formularz wraca z tym, co wpisano, i z komunikatami
   r = handle(send_form("/clients", "name=%3Cb%3E&nip=123&email=zly"), db, terminal)
@@ -33,8 +33,8 @@ test Zapisanego klienta można otworzyć, zmienić i usunąć
   html = page(handle(get_page("/clients/1", ""), db, terminal))
   contains(html, "value=\"Lis &amp; Syn\"") == true
   contains(html, "action=\"/clients/1/delete\"") == true
-  handle(send_form("/clients/1", "name=Sowa&nip=1234563218&email=a%40sowa.pl"), db, terminal) == Redirect(to: "/")
-  handle(send_form("/clients/1/delete", ""), db, terminal) == Redirect(to: "/")
+  handle(send_form("/clients/1", "name=Sowa&nip=1234563218&email=a%40sowa.pl"), db, terminal) == Redirect(to: "/", cookies: cookies(jan_key()))
+  handle(send_form("/clients/1/delete", ""), db, terminal) == Redirect(to: "/", cookies: cookies(jan_key()))
 
 test Klient, którego nie ma, i nieznany adres to 404
   handle(get_page("/clients/9", ""), db, terminal) is NotFound

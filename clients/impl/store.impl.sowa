@@ -1,6 +1,7 @@
 fn create_tables(db: Tcp) -> TablesReady | StoreError
   try postgres.query(clients_sql(), [], db)
-  try postgres.query(proposals_sql(), [], db)
+  for sql in proposals_sql() + people_sql()
+    try postgres.query(sql, [], db)
   return TablesReady
 
 fn find_clients(search: String, db: Tcp) -> List<Client>(len(α) <= 100) | StoreError
@@ -33,8 +34,23 @@ fn only_client(rows: postgres.Rows) -> Client | NoClient | StoreError
 fn clients(rows: postgres.Rows) -> List<Client> | StoreError
   return postgres.json(rows) as List<Client> or return BadRow
 
-fn proposals_sql() -> String
-  return "create table if not exists proposals (id bigint generated always as identity primary key, action text not null)"
+// Kolumny o osobach doszły później, więc tabela ze starszej wersji programu też je dostaje.
+fn proposals_sql() -> List<String>
+  return [
+    "create table if not exists proposals (id bigint generated always as identity primary key, action text not null)",
+    "alter table proposals add column if not exists proposed_by text not null default 'nieznany'",
+    "alter table proposals add column if not exists approved_by text",
+    "alter table proposals add column if not exists approved_at timestamptz",
+  ]
+
+// W `sessions` i `ai_keys` są tylko skróty kluczy. Po usunięciu osoby jej klucze znikają same.
+fn people_sql() -> List<String>
+  return [
+    "create table if not exists people (id bigint generated always as identity primary key, email text not null unique, password_hash text not null, role text not null check (role in ('Viewer', 'Editor')))",
+    "create table if not exists sessions (key_hash bytea primary key, person_id bigint not null references people on delete cascade, expires_at timestamptz not null)",
+    "create table if not exists ai_keys (person_id bigint primary key references people on delete cascade, key_hash bytea not null unique)",
+    "create table if not exists login_attempts (email text primary key, attempts bigint not null, since timestamptz not null)",
+  ]
 
 fn clients_sql() -> String
   return "create table if not exists clients (id bigint generated always as identity primary key, name text not null, nip text not null unique, email text not null)"

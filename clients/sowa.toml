@@ -13,3 +13,4 @@ web = { type = "Server", listen = "127.0.0.1:7777", static = "impl/public" }
 
 [resources.test]
 db = { type = "Tcp", fake = "test_db" }
+random = { type = "Random", seed = 1 }

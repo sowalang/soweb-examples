@@ -14,11 +14,16 @@ fn test_db(sent: Bytes) -> Bytes
   insert = "insert into clients (name, nip, email) values ($1, $2, $3) returning id, name, nip, email"
   update = "update clients set name = $2, nip = $3, email = $4 where id = $1 returning id, name, nip, email"
   delete = "delete from clients where id = $1 returning id, name, nip, email"
-  waiting = "select id, action from proposals order by id limit 100"
-  proposal = "select id, action from proposals where id = $1"
-  propose = "insert into proposals (action) values ($1) returning id, action"
-  close = "delete from proposals where id = $1 returning id, action"
-  return postgres.fake(sent, [
+  waiting = "select id, action, proposed_by from proposals where approved_at is null order by id limit 100"
+  proposal = "select id, action, proposed_by from proposals where id = $1 and approved_at is null"
+  propose = "insert into proposals (action, proposed_by) values ($1, $2) returning id, action, proposed_by"
+  approve = "update proposals set approved_by = $2, approved_at = now() where id = $1 and approved_at is null"
+  reject = "delete from proposals where id = $1 and approved_at is null returning id, action, proposed_by"
+  approved = "select id, action, proposed_by, approved_by, date_trunc('second', approved_at at time zone 'Europe/Warsaw') as approved_at from proposals where approved_at is not null order by proposals.approved_at desc, id desc limit 100"
+  proposed = ["id", "action", "proposed_by"]
+  ola = "ola@firma.pl"
+  jan = "jan@firma.pl"
+  return postgres.fake(sent, logins() + [
     postgres.Answer(sql: search, values: [""], columns: columns, rows: [lis, sowa]),
     postgres.Answer(sql: search, values: ["lis & syn"], columns: columns, rows: [lis]),
     postgres.Answer(sql: search, values: ["nikt"], columns: columns, rows: []),
@@ -30,22 +35,27 @@ fn test_db(sent: Bytes) -> Bytes
     postgres.Answer(sql: update, values: [9, "Sowa", "1234563218", "a@sowa.pl"], columns: columns, rows: []),
     postgres.Answer(sql: delete, values: [1], columns: columns, rows: [lis]),
     postgres.Answer(sql: delete, values: [9], columns: columns, rows: []),
-    postgres.Answer(sql: waiting, values: [], columns: ["id", "action"], rows: [[1, add_sowa()], [3, delete_client(1)]]),
-    postgres.Answer(sql: proposal, values: [1], columns: ["id", "action"], rows: [[1, add_sowa()]]),
-    postgres.Answer(sql: proposal, values: [2], columns: ["id", "action"], rows: [[2, change_lis()]]),
-    postgres.Answer(sql: proposal, values: [3], columns: ["id", "action"], rows: [[3, delete_client(1)]]),
-    postgres.Answer(sql: proposal, values: [4], columns: ["id", "action"], rows: [[4, delete_client(9)]]),
-    postgres.Answer(sql: proposal, values: [5], columns: ["id", "action"], rows: [[5, add_taken_nip()]]),
-    postgres.Answer(sql: proposal, values: [6], columns: ["id", "action"], rows: [[6, "zepsuta"]]),
-    postgres.Answer(sql: proposal, values: [8], columns: ["id", "action"], rows: [[8, add_sowa()]]),
-    postgres.Answer(sql: proposal, values: [9], columns: ["id", "action"], rows: []),
-    postgres.Answer(sql: close, values: [1], columns: ["id", "action"], rows: [[1, add_sowa()]]),
-    postgres.Answer(sql: close, values: [2], columns: ["id", "action"], rows: [[2, change_lis()]]),
-    postgres.Answer(sql: close, values: [3], columns: ["id", "action"], rows: [[3, delete_client(1)]]),
-    postgres.Answer(sql: close, values: [9], columns: ["id", "action"], rows: []),
-    postgres.Answer(sql: propose, values: [add_sowa()], columns: ["id", "action"], rows: [[1, add_sowa()]]),
-    postgres.Answer(sql: propose, values: [change_lis()], columns: ["id", "action"], rows: [[2, change_lis()]]),
-    postgres.Answer(sql: propose, values: [delete_client(1)], columns: ["id", "action"], rows: [[3, delete_client(1)]]),
+    postgres.Answer(sql: waiting, values: [], columns: proposed, rows: [[1, add_sowa(), ola], [3, delete_client(1), ola]]),
+    postgres.Answer(sql: proposal, values: [1], columns: proposed, rows: [[1, add_sowa(), ola]]),
+    postgres.Answer(sql: proposal, values: [2], columns: proposed, rows: [[2, change_lis(), ola]]),
+    postgres.Answer(sql: proposal, values: [3], columns: proposed, rows: [[3, delete_client(1), ola]]),
+    postgres.Answer(sql: proposal, values: [4], columns: proposed, rows: [[4, delete_client(9), ola]]),
+    postgres.Answer(sql: proposal, values: [5], columns: proposed, rows: [[5, add_taken_nip(), ola]]),
+    postgres.Answer(sql: proposal, values: [6], columns: proposed, rows: [[6, "zepsuta", ola]]),
+    postgres.Answer(sql: proposal, values: [8], columns: proposed, rows: [[8, add_sowa(), ola]]),
+    postgres.Answer(sql: proposal, values: [9], columns: proposed, rows: []),
+    postgres.Answer(sql: reject, values: [1], columns: proposed, rows: [[1, add_sowa(), ola]]),
+    postgres.Answer(sql: reject, values: [2], columns: proposed, rows: [[2, change_lis(), ola]]),
+    postgres.Answer(sql: reject, values: [3], columns: proposed, rows: [[3, delete_client(1), ola]]),
+    postgres.Answer(sql: reject, values: [9], columns: proposed, rows: []),
+    postgres.Answer(sql: approve, values: [1, jan], columns: [], rows: [[]]),
+    postgres.Answer(sql: approve, values: [2, jan], columns: [], rows: [[]]),
+    postgres.Answer(sql: approve, values: [3, jan], columns: [], rows: [[]]),
+    postgres.Answer(sql: approved, values: [], columns: ["id", "action", "proposed_by", "approved_by", "approved_at"], rows: [[7, change_lis(), ola, jan, "2026-09-27T10:05:07"]]),
+    postgres.Answer(sql: propose, values: [change_lis(), ola], columns: proposed, rows: [[10, change_lis(), ola]]),
+    postgres.Answer(sql: propose, values: [add_sowa(), jan], columns: proposed, rows: [[1, add_sowa(), ola]]),
+    postgres.Answer(sql: propose, values: [change_lis(), jan], columns: proposed, rows: [[2, change_lis(), ola]]),
+    postgres.Answer(sql: propose, values: [delete_client(1), jan], columns: proposed, rows: [[3, delete_client(1), ola]]),
   ])
 
 // Tak PostgreSQL odmawia zapisu powtórzonego klucza. Biblioteka nie ma na to gotowej atrapy.
@@ -53,14 +63,100 @@ fn nip_taken() -> Bytes
   text = bytes([67]) + to_bytes("23505") + bytes([0, 77]) + to_bytes("duplicate key") + bytes([0, 0])
   return bytes([69, 0, 0, 0, len(text) + 4]) + text + bytes([90, 0, 0, 0, 5, 73])
 
+// Logowanie w atrapie. Jan może wszystko, Ola tylko ogląda, a Ewa ma w bazie rolę, której program nie zna.
+// Pozostałe adresy i klucze to przypadki brzegowe, każdy z jedną nietypową odpowiedzią.
+fn logins() -> List<postgres.Answer>
+  count = "insert into login_attempts as a (email, attempts, since) values ($1, 1, now()) on conflict (email) do update set attempts = case when a.since < now() - interval '15 minutes' then 1 else a.attempts + 1 end, since = case when a.since < now() - interval '15 minutes' then now() else a.since end returning attempts"
+  hash = "select password_hash from people where email = $1"
+  start = "with started as (insert into sessions (key_hash, person_id, expires_at) select sha256(convert_to($1, 'UTF8')), id, now() + interval '30 days' from people where email = $2 and password_hash = $3 returning person_id) select id, email, role from people where id = (select person_id from started)"
+  forget = "delete from login_attempts where email = $1 or since < now() - interval '15 minutes'"
+  session = "select p.id, p.email, p.role from sessions s join people p on p.id = s.person_id where s.key_hash = sha256(convert_to($1, 'UTF8')) and s.expires_at > now()"
+  ai_key = "select p.id, p.email, p.role from ai_keys k join people p on p.id = k.person_id where k.key_hash = sha256(convert_to($1, 'UTF8'))"
+  save_ai_key = "insert into ai_keys (person_id, key_hash) values ($1, sha256(convert_to($2, 'UTF8'))) on conflict (person_id) do update set key_hash = excluded.key_hash"
+  save = "insert into people (email, password_hash, role) values ($1, $2, $3) on conflict (email) do update set password_hash = excluded.password_hash, role = excluded.role returning id, email, role"
+  delete = "delete from people where email = $1 returning id, email, role"
+  columns = ["id", "email", "role"]
+  jan = [1, "jan@firma.pl", "Editor"]
+  ola = [2, "ola@firma.pl", "Viewer"]
+  ewa = [3, "ewa@firma.pl", "Boss"]
+  return [
+    postgres.Answer(sql: session, values: [jan_key()], columns: columns, rows: [jan]),
+    postgres.Answer(sql: session, values: [ola_key()], columns: columns, rows: [ola]),
+    postgres.Answer(sql: session, values: [ewa_key()], columns: columns, rows: [ewa]),
+    postgres.Answer(sql: ai_key, values: [jan_key()], columns: columns, rows: [jan]),
+    postgres.Answer(sql: ai_key, values: [ola_key()], columns: columns, rows: [ola]),
+    postgres.Answer(sql: ai_key, values: [ewa_key()], columns: columns, rows: [ewa]),
+    postgres.Answer(sql: count, values: ["jan@firma.pl"], columns: ["attempts"], rows: [[10]]),
+    postgres.Answer(sql: hash, values: ["jan@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    postgres.Answer(sql: start, values: [jan_key(), "jan@firma.pl", password_in_db()], columns: columns, rows: [jan]),
+    postgres.Answer(sql: forget, values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from sessions where expires_at < now()", values: [], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from sessions where key_hash = sha256(convert_to($1, 'UTF8'))", values: [jan_key()], columns: [], rows: [[]]),
+    postgres.Answer(sql: save_ai_key, values: [1, jan_key()], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from ai_keys where person_id = $1", values: [1], columns: [], rows: [[]]),
+    postgres.Answer(sql: save, values: ["jan@firma.pl", password_in_db(), "Editor"], columns: columns, rows: [jan]),
+    postgres.Answer(sql: "delete from sessions where person_id = (select id from people where email = $1)", values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from ai_keys where person_id = (select id from people where email = $1)", values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from login_attempts where email = $1", values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: delete, values: ["ola@firma.pl"], columns: columns, rows: [ola]),
+    // Nie ma takiego konta.
+    postgres.Answer(sql: count, values: ["nikt@firma.pl"], columns: ["attempts"], rows: [[1]]),
+    postgres.Answer(sql: hash, values: ["nikt@firma.pl"], columns: ["password_hash"], rows: []),
+    postgres.Answer(sql: delete, values: ["nikt@firma.pl"], columns: columns, rows: []),
+    // Jedenasta próba z dobrym hasłem.
+    postgres.Answer(sql: count, values: ["zbyt@firma.pl"], columns: ["attempts"], rows: [[11]]),
+    postgres.Answer(sql: hash, values: ["zbyt@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    // Hasło zmieniło się między sprawdzeniem a początkiem sesji.
+    postgres.Answer(sql: count, values: ["zmiana@firma.pl"], columns: ["attempts"], rows: [[1]]),
+    postgres.Answer(sql: hash, values: ["zmiana@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    postgres.Answer(sql: start, values: [jan_key(), "zmiana@firma.pl", password_in_db()], columns: columns, rows: []),
+    postgres.Answer(sql: forget, values: ["zmiana@firma.pl"], columns: [], rows: [[]]),
+    // Sesja wygasła albo nigdy jej nie było.
+    postgres.Answer(sql: session, values: [old_key()], columns: columns, rows: []),
+  ]
+
+// Skrót hasła `correct horse battery` z tokenem `abcdefghijklmnopqrstuvwxyz234567`. Jest gotowy,
+// bo liczenie go przy każdym zapytaniu trwałoby 0,1 s.
+fn password_in_db() -> String
+  return "$scrypt$ln=14,r=8,p=5$abcdefghijklmnopqrstuvwxyz234567$x6PXGFt3T2kctxcovqW+/qI3ErqD+7z7f21O9Sx9asY"
+
+// Pierwszy `random.token()` w każdym teście, więc po zalogowaniu Jan dostaje właśnie ten klucz.
+fn jan_key() -> String
+  return "3cdp7qfpna7wsbc7avkxx5dzwwnf7ri7"
+
+fn ola_key() -> String
+  return "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+fn ewa_key() -> String
+  return "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+fn old_key() -> String
+  return "cccccccccccccccccccccccccccccccc"
+
+fn jan() -> Person
+  return Person(id: 1, email: "jan@firma.pl", role: Editor)
+
+fn ola() -> Person
+  return Person(id: 2, email: "ola@firma.pl", role: Viewer)
+
+fn cookies(key: String | NoField) -> Cookies
+  return Cookies(session: key)
+
+// To samo żądanie od innej osoby: z jej ciasteczkiem i kluczem AI. `NoField` to ktoś bez logowania.
+fn sent_by(req: Request, key: String | NoField) -> Request
+  match key
+    NoField  => return req with cookies: cookies(NoField), headers: (req.headers with authorization: NoField)
+    String k => return req with cookies: cookies(k), headers: (req.headers with authorization: "Bearer " + k)
+
+// Żądania niżej wysyła Jan.
 fn get_page(path: String, query: String) -> Request
-  return Request(method: Get, path: path, query: query, body: "", headers: no_headers())
+  return Request(method: Get, path: path, query: query, body: "", cookies: cookies(jan_key()), headers: no_headers())
 
 fn send_form(path: String, body: String) -> Request
-  return Request(method: Post, path: path, query: "", body: body, headers: no_headers())
+  return Request(method: Post, path: path, query: "", body: body, cookies: cookies(jan_key()), headers: no_headers())
 
-fn no_headers() -> soweb.McpHeaders
-  return soweb.McpHeaders(origin: NoField, mcp_protocol_version: NoField, mcp_method: NoField, mcp_name: NoField)
+fn no_headers() -> Headers
+  return Headers(authorization: "Bearer " + jan_key(), origin: NoField, mcp_protocol_version: NoField, mcp_method: NoField, mcp_name: NoField)
 
 fn page(response: Response) -> String
   match response
@@ -69,6 +165,7 @@ fn page(response: Response) -> String
     NotFound r => return page_text(r.body)
     InternalServerError r => return page_text(r.body)
     Unavailable r => return page_text(r.body)
+    Forbidden r => return to_string(r.body)
     _ => return ""
 
 fn page_text(body: Page) -> String
@@ -82,7 +179,7 @@ fn page_text(body: Page) -> String
 fn ask(method: String, fields: String) -> Request
   meta = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}"
   req = send_form("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{" + fields + meta + "}}")
-  return req with headers: soweb.McpHeaders(origin: NoField, mcp_protocol_version: "2026-07-28", mcp_method: method, mcp_name: NoField)
+  return req with headers: (req.headers with mcp_protocol_version: "2026-07-28", mcp_method: method)
 
 fn use_tool(name: String, arguments: String) -> Request
   req = ask("tools/call", "\"name\":\"" + name + "\",\"arguments\":" + arguments + ",")

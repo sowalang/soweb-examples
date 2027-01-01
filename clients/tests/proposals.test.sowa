@@ -4,14 +4,14 @@ test Lista propozycji prowadzi do każdej z nich
   contains(html, "<a href=\"/proposals/3\">Usunąć klienta nr 1</a>") == true
 
 test Pusta lista propozycji mówi, że nic nie czeka
-  contains(to_string(show(ProposalsScreen(proposals: []))), "Nic nie czeka na zatwierdzenie.") == true
+  contains(to_string(show(ProposalsScreen(proposals: []), jan())), "Nic nie czeka na zatwierdzenie.") == true
   contains(page(handle(get_page("/proposals", ""), db, terminal)), "nie jest jeszcze zapisana") == true
 
 test Wyróżnione są tylko pola, które się zmienią
   before = Client(id: 1, name: "Sowa", nip: "1111111111", email: "a@sowa.pl")
   data = ClientData(name: "Sowa", nip: "1234563218", email: "a@sowa.pl")
-  proposal = Proposal(id: 1, action: ChangeClient(id: 1, data: data))
-  html = to_string(show(ProposalScreen(proposal: proposal, before: before, errors: [])))
+  proposal = Proposal(id: 1, action: ChangeClient(id: 1, data: data), proposed_by: "ola@firma.pl")
+  html = to_string(show(ProposalScreen(proposal: proposal, before: before, errors: []), jan()))
   contains(html, "<tr class='changed'><td>NIP</td>") == true
   contains(html, "<tr><td>Nazwa</td>") == true
 
@@ -24,13 +24,13 @@ test Propozycja pokazuje, co jest teraz i co się zmieni
   contains(page(handle(get_page("/proposals/3", ""), db, terminal)), "<td>Lis &amp; Syn</td><td></td>") == true
 
 test Człowiek zatwierdza albo odrzuca
-  handle(send_form("/proposals/1/approve", ""), db, terminal) == Redirect(to: "/proposals")
-  handle(send_form("/proposals/2/approve", ""), db, terminal) == Redirect(to: "/proposals")
-  handle(send_form("/proposals/3/approve", ""), db, terminal) == Redirect(to: "/proposals")
-  handle(send_form("/proposals/1/reject", ""), db, terminal) == Redirect(to: "/proposals")
+  handle(send_form("/proposals/1/approve", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
+  handle(send_form("/proposals/2/approve", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
+  handle(send_form("/proposals/3/approve", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
+  handle(send_form("/proposals/1/reject", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
 
-test Zatwierdzenie usuwa propozycję
-  // Atrapa nie zna usunięcia propozycji nr 8, więc brak tego zapytania byłby tu widoczny jako przekierowanie.
+test Zatwierdzenie zapisuje, kto to zrobił
+  // Atrapa nie zna zatwierdzenia propozycji nr 8, więc brak tego zapytania byłby tu widoczny jako przekierowanie.
   handle(send_form("/proposals/8/approve", ""), db, terminal) is InternalServerError
 
 test Zajęty NIP zatrzymuje zatwierdzenie i zostawia propozycję

@@ -5,17 +5,37 @@ type Request
   path: String
   query: String
   body: String
-  headers: soweb.McpHeaders
+  cookies: Cookies
+  headers: Headers
+
+type Cookies
+  desc `session` to klucz zalogowanej osoby.
+  session: String | NoField
+
+type Headers
+  desc `authorization` to klucz AI, a resztę sprawdza `soweb`.
+  authorization: String | NoField
+  origin: String | NoField
+  mcp_protocol_version: String | NoField
+  mcp_method: String | NoField
+  mcp_name: String | NoField
 
 type Page = Html | soweb.McpReply | soweb.McpError
   desc Strona dla człowieka albo JSON dla AI.
 
-type Response = Ok(body: Page) | Redirect(to: String(starts_with(α, "/"))) | BadRequest(body: Page)
-  | Forbidden(body: String) | NotFound(body: Page) | MethodNotAllowed(allow: List<Method>)
+type Response = Ok(body: Page) | Redirect(to: String(starts_with(value, "/")), cookies: Cookies) | BadRequest(body: Page)
+  | Unauthorized(body: String) | Forbidden(body: Html | String) | NotFound(body: Page) | MethodNotAllowed(allow: List<Method>)
   | InternalServerError(body: Page) | Unavailable(body: Page)
 
-fn main(db: Tcp, web: Server, terminal: Terminal)
-  desc Tworzy tabele i uruchamia serwer. Gdy baza nie odpowiada, kończy się z błędem.
+fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
+  desc
+    Tworzy tabele i uruchamia serwer. Po `--` można założyć albo usunąć konto, zob. {read_command}.
+    Gdy baza nie odpowiada, kończy się z błędem.
+
+fn handle_all(req: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+  desc Logowanie, wylogowanie i klucz dla AI. Resztę żądań oddaje do {handle}, które nie dostaje `random`.
 
 fn handle(req: Request, db: Tcp, terminal: Terminal) -> Response
-  desc Obsługuje jedno żądanie. Powód błędu bazy trafia tylko do terminala, a nie na stronę.
+  desc
+    Obsługuje jedno żądanie. Bez logowania odsyła do `/login`, a AI bez klucza dostaje 401. Zmienić coś
+    może tylko `Editor`. Powód błędu bazy trafia tylko do terminala, a nie na stronę.
