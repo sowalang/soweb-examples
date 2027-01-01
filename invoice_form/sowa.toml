@@ -2,5 +2,8 @@
 [project]
 name = "invoice_form"
 
+[libraries]
+soweb = { git = "https://github.com/sowalang/soweb", version = "0.3.0", commit = "bec561bc8260cefe37b4fc9fd1485168dc644d13", hash = "sha384-b55b70f66eed0eb23492fbe81a4bba04d3397eeac322d53c23e69dad472554d938e3eb1e9d6accb1101e0ed986a2e76d" }
+
 [resources]
 web = { type = "Server", listen = "127.0.0.1:7811", static = "impl/public" }

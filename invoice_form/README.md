@@ -1,6 +1,6 @@
 # invoice_form
 
-Formularz faktury z podpowiedziami i zakładkami. Sprawdza pomysł z soweb: **ekran liczą te same funkcje na serwerze i w przeglądarce**.
+Formularz faktury z podpowiedziami i zakładkami, na [soweb](https://github.com/sowalang/soweb#ekran-w-przeglądarce): **ekran liczą te same funkcje na serwerze i w przeglądarce**.
 
 - [`change`](src/change.sowa) mówi, jaki ekran będzie po wpisaniu litery albo kliknięciu.
 - [`show`](src/screen.sowa) robi z ekranu HTML.
@@ -10,11 +10,9 @@ Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a 
 
 ## Uruchomienie
 
-`sowa build --target js` jest na razie tylko w kompilatorze z gałęzi `js-pure-functions`.
-
 ```sh
 sowa build --target js --only change,show invoice_form
-cp invoice_form/.sowa/app.js invoice_form/impl/public/app.js
+cp invoice_form/.sowa/app.js invoice_form/.sowa/libs/soweb-0.3.0/impl/browser/soweb.js invoice_form/impl/public/
 sowa build --native invoice_form
 invoice_form/.sowa/app
 ```
@@ -28,6 +26,6 @@ Firmy, NIP-y i ceny są zmyślone. Faktura nigdzie się nie zapisuje.
 | Plik | Co robi |
 | --- | --- |
 | `app.js` | `change` i `show` z Sowy, robi go kompilator |
-| `soweb.js` | woła je po każdym zdarzeniu i zmienia stronę; nie wie nic o fakturach |
+| `soweb.js` | woła je po każdym zdarzeniu i zmienia stronę; jest z biblioteki soweb |
 | `meter.js` | pokazuje czas ostatniej zmiany |
 | `style.css` | wygląd |
