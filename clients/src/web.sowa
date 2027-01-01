@@ -1,0 +1,21 @@
+desc Adresy aplikacji: z żądania robi ekran albo akcję.
+
+type Request
+  method: Method
+  path: String
+  query: String
+  body: String
+  headers: soweb.McpHeaders
+
+type Page = Html | soweb.McpReply | soweb.McpError
+  desc Strona dla człowieka albo JSON dla AI.
+
+type Response = Ok(body: Page) | Redirect(to: String(starts_with(α, "/"))) | BadRequest(body: Page)
+  | Forbidden(body: String) | NotFound(body: Page) | MethodNotAllowed(allow: List<Method>)
+  | InternalServerError(body: Page) | Unavailable(body: Page)
+
+fn main(db: Tcp, web: Server, terminal: Terminal)
+  desc Tworzy tabele i uruchamia serwer. Gdy baza nie odpowiada, kończy się z błędem.
+
+fn handle(req: Request, db: Tcp, terminal: Terminal) -> Response
+  desc Obsługuje jedno żądanie. Powód błędu bazy trafia tylko do terminala, a nie na stronę.

@@ -1,0 +1,15 @@
+# Lista klientów w PostgreSQL na frameworku soweb.
+[project]
+name = "clients"
+
+[libraries]
+postgres = { git = "https://github.com/sowalang/postgres", version = "0.1.0", commit = "2c20d5a7c3015c80a4b11933315b3bf1e4f3a154", hash = "sha384-76d687c8447c508188c18aeaa34341d7d916d9440d41e4706d1161324fdd592a9bfc9cf449a8b1584a735500d083dcfb" }
+soweb = { git = "https://github.com/sowalang/soweb", version = "0.2.0", commit = "231e0d84c4c2f290620bbcbbd009581329df5b90", hash = "sha384-9b1f5edc44a0853398806f3c8fcff65b5d8db6599c9df6a696a4cfb6d331aa2dd05a36d297cdf7a27c80fd4108686a90" }
+
+# login_env wskazuje zmienną środowiskową z tekstem "użytkownik:hasło".
+[resources]
+db  = { type = "Tcp", url = "postgres://localhost:5432/clients", login_env = "CLIENTS_DB_LOGIN", only = ["store", "proposals", "postgres"] }
+web = { type = "Server", listen = "127.0.0.1:7777", static = "impl/public" }
+
+[resources.test]
+db = { type = "Tcp", fake = "test_db" }

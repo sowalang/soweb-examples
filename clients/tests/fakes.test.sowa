@@ -1,0 +1,102 @@
+// Atrapa bazy i żądania do testów. Testy działają bez PostgreSQL.
+
+fn test_db(sent: Bytes) -> Bytes
+  // NIP 2222222222 jest zajęty, a szukanie słowa „awaria” zrywa połączenie.
+  if at(sent, 0) != 0 && contains(to_hex(sent), to_hex(to_bytes("2222222222")))
+    return nip_taken()
+  if contains(to_hex(sent), to_hex(to_bytes("awaria")))
+    return bytes([])
+  columns = ["id", "name", "nip", "email"]
+  lis = [1, "Lis & Syn", "1111111111", "biuro@lis.pl"]
+  sowa = [2, "Sowa", "1234563218", "a@sowa.pl"]
+  search = "select id, name, nip, email from clients where strpos(lower(name || ' ' || nip), lower($1)) > 0 order by name, id limit 100"
+  find = "select id, name, nip, email from clients where id = $1"
+  insert = "insert into clients (name, nip, email) values ($1, $2, $3) returning id, name, nip, email"
+  update = "update clients set name = $2, nip = $3, email = $4 where id = $1 returning id, name, nip, email"
+  delete = "delete from clients where id = $1 returning id, name, nip, email"
+  waiting = "select id, action from proposals order by id limit 100"
+  proposal = "select id, action from proposals where id = $1"
+  propose = "insert into proposals (action) values ($1) returning id, action"
+  close = "delete from proposals where id = $1 returning id, action"
+  return postgres.fake(sent, [
+    postgres.Answer(sql: search, values: [""], columns: columns, rows: [lis, sowa]),
+    postgres.Answer(sql: search, values: ["lis & syn"], columns: columns, rows: [lis]),
+    postgres.Answer(sql: search, values: ["nikt"], columns: columns, rows: []),
+    postgres.Answer(sql: search, values: ["zepsuty"], columns: columns, rows: [[3, "", "123", ""]]),
+    postgres.Answer(sql: find, values: [1], columns: columns, rows: [lis]),
+    postgres.Answer(sql: find, values: [9], columns: columns, rows: []),
+    postgres.Answer(sql: insert, values: ["Sowa", "1234563218", "a@sowa.pl"], columns: columns, rows: [sowa]),
+    postgres.Answer(sql: update, values: [1, "Sowa", "1234563218", "a@sowa.pl"], columns: columns, rows: [sowa]),
+    postgres.Answer(sql: update, values: [9, "Sowa", "1234563218", "a@sowa.pl"], columns: columns, rows: []),
+    postgres.Answer(sql: delete, values: [1], columns: columns, rows: [lis]),
+    postgres.Answer(sql: delete, values: [9], columns: columns, rows: []),
+    postgres.Answer(sql: waiting, values: [], columns: ["id", "action"], rows: [[1, add_sowa()], [3, delete_client(1)]]),
+    postgres.Answer(sql: proposal, values: [1], columns: ["id", "action"], rows: [[1, add_sowa()]]),
+    postgres.Answer(sql: proposal, values: [2], columns: ["id", "action"], rows: [[2, change_lis()]]),
+    postgres.Answer(sql: proposal, values: [3], columns: ["id", "action"], rows: [[3, delete_client(1)]]),
+    postgres.Answer(sql: proposal, values: [4], columns: ["id", "action"], rows: [[4, delete_client(9)]]),
+    postgres.Answer(sql: proposal, values: [5], columns: ["id", "action"], rows: [[5, add_taken_nip()]]),
+    postgres.Answer(sql: proposal, values: [6], columns: ["id", "action"], rows: [[6, "zepsuta"]]),
+    postgres.Answer(sql: proposal, values: [8], columns: ["id", "action"], rows: [[8, add_sowa()]]),
+    postgres.Answer(sql: proposal, values: [9], columns: ["id", "action"], rows: []),
+    postgres.Answer(sql: close, values: [1], columns: ["id", "action"], rows: [[1, add_sowa()]]),
+    postgres.Answer(sql: close, values: [2], columns: ["id", "action"], rows: [[2, change_lis()]]),
+    postgres.Answer(sql: close, values: [3], columns: ["id", "action"], rows: [[3, delete_client(1)]]),
+    postgres.Answer(sql: close, values: [9], columns: ["id", "action"], rows: []),
+    postgres.Answer(sql: propose, values: [add_sowa()], columns: ["id", "action"], rows: [[1, add_sowa()]]),
+    postgres.Answer(sql: propose, values: [change_lis()], columns: ["id", "action"], rows: [[2, change_lis()]]),
+    postgres.Answer(sql: propose, values: [delete_client(1)], columns: ["id", "action"], rows: [[3, delete_client(1)]]),
+  ])
+
+// Tak PostgreSQL odmawia zapisu powtórzonego klucza. Biblioteka nie ma na to gotowej atrapy.
+fn nip_taken() -> Bytes
+  text = bytes([67]) + to_bytes("23505") + bytes([0, 77]) + to_bytes("duplicate key") + bytes([0, 0])
+  return bytes([69, 0, 0, 0, len(text) + 4]) + text + bytes([90, 0, 0, 0, 5, 73])
+
+fn get_page(path: String, query: String) -> Request
+  return Request(method: Get, path: path, query: query, body: "", headers: no_headers())
+
+fn send_form(path: String, body: String) -> Request
+  return Request(method: Post, path: path, query: "", body: body, headers: no_headers())
+
+fn no_headers() -> soweb.McpHeaders
+  return soweb.McpHeaders(origin: NoField, mcp_protocol_version: NoField, mcp_method: NoField, mcp_name: NoField)
+
+fn page(response: Response) -> String
+  match response
+    Ok r => return page_text(r.body)
+    BadRequest r => return page_text(r.body)
+    NotFound r => return page_text(r.body)
+    InternalServerError r => return page_text(r.body)
+    Unavailable r => return page_text(r.body)
+    _ => return ""
+
+fn page_text(body: Page) -> String
+  match body
+    Html h => return to_string(h)
+    soweb.McpReply r => return to_json(r)
+    soweb.McpError e => return to_json(e)
+
+// Prośba, jaką wysyła Claude: metoda, a w `params` pola narzędzia i dane wymagane przez protokół.
+// Nagłówki powtarzają to, co jest w treści.
+fn ask(method: String, fields: String) -> Request
+  meta = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}"
+  req = send_form("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{" + fields + meta + "}}")
+  return req with headers: soweb.McpHeaders(origin: NoField, mcp_protocol_version: "2026-07-28", mcp_method: method, mcp_name: NoField)
+
+fn use_tool(name: String, arguments: String) -> Request
+  req = ask("tools/call", "\"name\":\"" + name + "\",\"arguments\":" + arguments + ",")
+  return req with headers: (req.headers with mcp_name: name)
+
+// Akcje zapisane w tabeli proposals.
+fn add_sowa() -> String
+  return "{\"action\":{\"$v\":\"AddClient\",\"data\":{\"name\":\"Sowa\",\"nip\":\"1234563218\",\"email\":\"a@sowa.pl\"}}}"
+
+fn add_taken_nip() -> String
+  return "{\"action\":{\"$v\":\"AddClient\",\"data\":{\"name\":\"Nowa\",\"nip\":\"2222222222\",\"email\":\"a@nowa.pl\"}}}"
+
+fn change_lis() -> String
+  return "{\"action\":{\"$v\":\"ChangeClient\",\"id\":1,\"data\":{\"name\":\"Sowa\",\"nip\":\"1234563218\",\"email\":\"a@sowa.pl\"}}}"
+
+fn delete_client(id: Int) -> String
+  return "{\"action\":{\"$v\":\"DeleteClient\",\"id\":" + to_string(id) + "}}"

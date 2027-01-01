@@ -1,0 +1,16 @@
+desc Te same akcje jako narzędzia dla AI. Nic tutaj nie ma dostępu do bazy.
+
+type AiCall = SearchClients(search: String) | ProposeAction(action: Action)
+  desc Wszystko, o co AI może poprosić: szukać i proponować. Wykonać akcji nie może.
+
+type WrongArguments
+  desc `message` czyta AI, żeby poprawić dane i spróbować jeszcze raz.
+  message: String
+
+fn ai_server() -> soweb.McpServer
+  desc Nazwa, wskazówki i lista narzędzi, które widzi AI.
+
+fn read_tool(name: String, arguments: String) -> AiCall | WrongArguments
+  desc Dane klienta sprawdza {read_client}, tak samo jak w formularzu na stronie.
+  example read_tool("delete_client", "{\"id\":5}") == ProposeAction(action: DeleteClient(id: 5))
+  example read_tool("find_clients", "{\"search\":\" sowa \"}") == SearchClients(search: "sowa")

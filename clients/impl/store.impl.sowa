@@ -1,0 +1,55 @@
+fn create_tables(db: Tcp) -> TablesReady | StoreError
+  try postgres.query(clients_sql(), [], db)
+  try postgres.query(proposals_sql(), [], db)
+  return TablesReady
+
+fn find_clients(search: String, db: Tcp) -> List<Client>(len(α) <= 100) | StoreError
+  return try clients(try postgres.query(search_sql(), [search], db))
+
+fn find_client(id: ClientId, db: Tcp) -> Client | NoClient | StoreError
+  return try only_client(try postgres.query(find_sql(), [id], db))
+
+fn perform(action: Action, db: Tcp) -> Client | NoClient | NipTaken | StoreError
+  match action
+    AddClient a    => return try change(insert_sql(), [a.data.name, a.data.nip, a.data.email], db)
+    ChangeClient a => return try change(update_sql(), [a.id, a.data.name, a.data.nip, a.data.email], db)
+    DeleteClient a => return try change(delete_sql(), [a.id], db)
+
+// 23505 to powtórzony klucz, a poza numerem z bazy jedyny klucz to NIP.
+fn change(sql: String, values: List<postgres.Value>, db: Tcp) -> Client | NoClient | NipTaken | StoreError
+  match postgres.query(sql, values, db)
+    postgres.Rows rows => return try only_client(rows)
+    postgres.QueryFailed q =>
+      if q.code == "23505"
+        return NipTaken
+      return q
+    TcpError => return TcpError
+
+fn only_client(rows: postgres.Rows) -> Client | NoClient | StoreError
+  match try clients(rows)
+    [client] => return client
+    _ => return NoClient
+
+fn clients(rows: postgres.Rows) -> List<Client> | StoreError
+  return postgres.json(rows) as List<Client> or return BadRow
+
+fn proposals_sql() -> String
+  return "create table if not exists proposals (id bigint generated always as identity primary key, action text not null)"
+
+fn clients_sql() -> String
+  return "create table if not exists clients (id bigint generated always as identity primary key, name text not null, nip text not null unique, email text not null)"
+
+fn search_sql() -> String
+  return "select id, name, nip, email from clients where strpos(lower(name || ' ' || nip), lower($1)) > 0 order by name, id limit 100"
+
+fn find_sql() -> String
+  return "select id, name, nip, email from clients where id = $1"
+
+fn insert_sql() -> String
+  return "insert into clients (name, nip, email) values ($1, $2, $3) returning id, name, nip, email"
+
+fn update_sql() -> String
+  return "update clients set name = $2, nip = $3, email = $4 where id = $1 returning id, name, nip, email"
+
+fn delete_sql() -> String
+  return "delete from clients where id = $1 returning id, name, nip, email"

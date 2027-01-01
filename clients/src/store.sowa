@@ -1,0 +1,16 @@
+desc Klienci w bazie PostgreSQL.
+
+type StoreError = TcpError | postgres.QueryFailed | BadRow
+type FindError = NoClient
+type TableState = TablesReady
+
+fn create_tables(db: Tcp) -> TablesReady | StoreError
+  desc Tworzy tabele klientów i propozycji, jeśli ich nie ma.
+
+fn find_clients(search: String, db: Tcp) -> List<Client>(len(α) <= 100) | StoreError
+  desc Klienci, którzy mają ten tekst w nazwie albo w NIP-ie, po nazwie. Pusty tekst to wszyscy.
+
+fn find_client(id: ClientId, db: Tcp) -> Client | NoClient | StoreError
+
+fn perform(action: Action, db: Tcp) -> Client | NoClient | NipTaken | StoreError
+  desc Jedyne miejsce, które zmienia dane. Zwraca klienta po zmianie, a po usunięciu tego usuniętego.

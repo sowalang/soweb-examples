@@ -2,6 +2,8 @@
 
 Programy w języku [Sowa](https://github.com/sowalang/sowa), które używają frameworka webowego [soweb](https://github.com/sowalang/soweb). Każdy katalog to osobny program z własnym README.
 
+- [clients/](clients/): lista klientów w PostgreSQL. Te same akcje może zaproponować AI przez MCP, a człowiek zatwierdza je na stronie.
+
 ## Uruchomienie
 
 Potrzebny jest [kompilator Sowy](https://github.com/sowalang/sowa/blob/main/compiler/README.md). Polecenia uruchamia się w głównym katalogu repozytorium, a nazwa programu stoi na końcu:

@@ -1,0 +1,23 @@
+desc Akcje zaproponowane przez AI. Czekają w bazie, aż zatwierdzi je człowiek.
+
+type ProposalId = Int(α > 0)
+
+type Proposal
+  id: ProposalId
+  action: Action
+
+type ProposalError = NoProposal
+
+fn propose(action: Action, db: Tcp) -> Proposal | NoClient | StoreError
+  desc Zapisuje akcję, ale jej nie wykonuje. `NoClient`: nie ma klienta, którego akcja dotyczy.
+
+fn waiting_proposals(db: Tcp) -> List<Proposal>(len(α) <= 100) | StoreError
+  desc Propozycje od najstarszej.
+
+fn find_proposal(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
+
+fn approve(id: ProposalId, db: Tcp) -> Client | NoProposal | NoClient | NipTaken | StoreError
+  desc Wykonuje akcję przez {perform} i usuwa propozycję. Gdy akcja się nie uda, propozycja zostaje.
+
+fn reject(id: ProposalId, db: Tcp) -> Proposal | NoProposal | StoreError
+  desc Usuwa propozycję bez wykonania akcji.

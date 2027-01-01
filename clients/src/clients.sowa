@@ -1,0 +1,40 @@
+desc Klient, dane z formularza i akcje.
+
+type ClientId   = Int(α > 0)
+type ClientName = String(len(trim(α)) > 0 && len(α) <= 200)
+type Nip        = String(len(α) == 10 && only_digits(α) && nip_checksum_ok(α))
+  desc Numer NIP: 10 cyfr, bez kresek i spacji, z poprawną sumą kontrolną.
+type Email      = String(valid_email(α))
+
+type Client
+  id: ClientId
+  name: ClientName
+  nip: Nip
+  email: Email
+
+type ClientData
+  desc Sprawdzone dane klienta, jeszcze bez numeru z bazy.
+  name: ClientName
+  nip: Nip
+  email: Email
+
+type Action = AddClient(data: ClientData) | ChangeClient(id: ClientId, data: ClientData) | DeleteClient(id: ClientId)
+  desc
+    Wszystko, co da się zmienić w danych. Akcja to zwykła wartość: można ją pokazać,
+    zapisać i wykonać później. Wykonuje ją tylko {perform}.
+
+type ClientForm
+  desc Pola formularza dokładnie tak, jak je wpisano, także błędne.
+  name: String
+  nip: String
+  email: String
+
+type FieldError = BadName | BadNip | BadEmail | NipTaken
+
+type WrongFields
+  errors: List<FieldError>
+
+fn read_client(form: ClientForm) -> ClientData | WrongFields
+  desc Sprawdza formularz i podaje wszystkie błędy naraz. NIP może mieć kreski i spacje.
+  example read_client(ClientForm(name: " Sowa ", nip: "123-456-32-18", email: "a@sowa.pl")) == ClientData(name: "Sowa", nip: "1234563218", email: "a@sowa.pl")
+  example read_client(ClientForm(name: "", nip: "123", email: "a@sowa.pl")) == WrongFields(errors: [BadName, BadNip])

@@ -1,0 +1,19 @@
+fn show(screen: Screen) -> Html
+  example contains(to_string(show(ListScreen(clients: [], search: ""))), "Nie ma jeszcze żadnego klienta.") == true
+  example contains(to_string(show(ListScreen(clients: many(99), search: ""))), "Liczba klientów: 99") == true
+  example contains(to_string(show(ListScreen(clients: many(100), search: ""))), "Widać pierwszych 100 klientów.") == true
+
+test Komunikat stoi przy swoim polu
+  html = to_string(show(FormScreen(target: NewClient, form: ClientForm(name: "", nip: "", email: ""), errors: [BadName, NipTaken, BadEmail])))
+  contains(html, "name=\"name\" value=\"\"><strong>Podaj nazwę") == true
+  contains(html, "name=\"nip\" value=\"\"><strong>Klient z tym NIP-em") == true
+  contains(html, "name=\"email\" value=\"\"><strong>To nie jest poprawny adres") == true
+
+test Nowego klienta nie da się usunąć
+  contains(to_string(show(FormScreen(target: NewClient, form: ClientForm(name: "", nip: "", email: ""), errors: []))), "Usuń") == false
+
+fn many(count: Int) -> List<Client>
+  var all = []
+  while len(all) < count
+    all = all + [Client(id: len(all) + 1, name: "Sowa", nip: "1234563218", email: "a@sowa.pl")]
+  return all

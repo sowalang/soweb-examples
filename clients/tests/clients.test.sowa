@@ -1,0 +1,4 @@
+fn read_client(form: ClientForm) -> ClientData | WrongFields
+  example read_client(ClientForm(name: "Sowa", nip: "1234563218", email: "zly")) == WrongFields(errors: [BadEmail])
+  example read_client(ClientForm(name: "Sowa", nip: "1234563219", email: "a@sowa.pl")) == WrongFields(errors: [BadNip])
+  example read_client(ClientForm(name: "   ", nip: "1234563218", email: "a@sowa.pl")) == WrongFields(errors: [BadName])
