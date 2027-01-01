@@ -1,0 +1,6 @@
+# Nowa faktura: podpowiedzi, zakładki i podgląd, liczone w przeglądarce albo na serwerze.
+[project]
+name = "invoice_form"
+
+[resources]
+web = { type = "Server", listen = "127.0.0.1:7811", static = "impl/public" }

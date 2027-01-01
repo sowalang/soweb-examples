@@ -1,0 +1,28 @@
+fn search_words(search: String) -> List<String>
+  return split(plain(search), " ").filter(w => w != "")
+
+fn has_words(text: String, words: List<String>) -> Bool
+  if len(words) == 0
+    return true
+  simple = plain(text)
+  for w in words
+    if not contains(simple, w)
+      return false
+  return true
+
+// Liczba znaków się nie zmienia, więc pozycje w obu tekstach są te same.
+fn plain(text: String) -> String
+  return join(chars(lower(text)).map(c => plain_letter(c)), "")
+
+fn plain_letter(letter: String) -> String
+  match letter
+    "ą" => return "a"
+    "ć" => return "c"
+    "ę" => return "e"
+    "ł" => return "l"
+    "ń" => return "n"
+    "ó" => return "o"
+    "ś" => return "s"
+    "ź" => return "z"
+    "ż" => return "z"
+    _   => return letter

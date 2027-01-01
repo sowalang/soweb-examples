@@ -1,0 +1,62 @@
+fn catalog() -> Catalog
+  return Catalog(clients: all_clients(), products: all_products())
+
+fn start() -> Screen
+  return load("", catalog())
+
+fn after(query: String) -> String
+  return to_string(show(load(query, catalog())))
+
+// Co pokaże przeglądarka, gdy zacznie od ekranu `before`: to samo co serwer albo pytanie do serwera.
+fn browser(before: String, query: String) -> String
+  answer = change(load(before, catalog()), query)
+  match answer
+    AskServer      => return "AskServer"
+    FormScreen s   => return to_string(show(s))
+    IssuedScreen s => return to_string(show(s))
+
+test Szukanie nie zważa na polskie znaki i kolejność słów
+  page = after("search=lodz+ZURAW")
+  contains(page, "<mark>Żuraw</mark>") == true
+  contains(page, "<mark>Łódź</mark>") == true
+  contains(after("search=nie+ma+takiej"), "<mark>") == false
+
+test Przeglądarka sama zawęża listę, którą ma w całości
+  browser("search=zuraw+lo", "search=zuraw+lodz") == after("search=zuraw+lodz")
+  browser("search=zuraw+lo", "search=%C5%BBuraw+lodz") == after("search=%C5%BBuraw+lodz")
+
+test Gdy brakuje jej firm, pyta serwer
+  browser("", "search=zuraw") == "AskServer"
+  browser("search=zuraw+lo", "search=zuraw") == "AskServer"
+
+test Wybór, zakładki i pozycje nie potrzebują serwera
+  before = "search=zuraw+lo&client=114"
+  browser("search=zuraw+lo", before) == after(before)
+  browser(before, before + "&tab=BuyerTab&go=LinesTab") == after(before + "&tab=BuyerTab&go=LinesTab")
+  browser(before, before + "&tab=LinesTab&add=11") == after(before + "&tab=LinesTab&add=11")
+  lines = before + "&tab=LinesTab&lines[0].product=11&lines[0].quantity=2"
+  contains(browser(before, lines + "&more=11"), "value=\"3\"") == true
+  contains(browser(before, lines + "&remove=11"), "id=\"line-11\"") == false
+
+test Zła ilość zostaje w polu, a na fakturze liczy się jako zero
+  page = after("client=114&tab=LinesTab&lines[0].product=11&lines[0].quantity=dwa")
+  contains(page, "value=\"dwa\"") == true
+  amount("9999") == 9999
+  amount("10000") == 0
+  amount("-1") == 0
+  amount("") == 0
+
+test Tekst z pola nie staje się znacznikiem HTML
+  contains(after("search=%3Cimg+src%3Dx%3E"), "<img") == false
+
+test Faktury bez nabywcy albo pozycji nie da się wystawić
+  full = "client=114&lines[0].product=11&lines[0].quantity=2&payment=Blik"
+  contains(issued(full), "Faktura jest gotowa") == true
+  contains(issued("lines[0].product=11&lines[0].quantity=2"), "Faktura jest gotowa") == false
+  contains(issued("client=114"), "Faktura jest gotowa") == false
+
+fn issued(body: String) -> String
+  answer = handle(Request(method: Post, path: "/issue", query: "", body: body), catalog())
+  match answer
+    Ok r       => return to_string(r.body)
+    NotFound r => return to_string(r.body)

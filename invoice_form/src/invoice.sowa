@@ -1,0 +1,14 @@
+desc Kwoty na fakturze.
+
+fn amount(quantity: String) -> Int
+  desc Ilość z pola formularza. Pusta, błędna, ujemna albo większa niż 9999 to 0.
+  example amount("3") == 3
+  example amount("dwa") == 0
+
+fn net(lines: List<Line>) -> Money
+
+fn vat(lines: List<Line>) -> Money
+  desc 23% od całej kwoty netto, zaokrąglone do grosza.
+
+fn total(lines: List<Line>) -> Money
+  desc Do zapłaty: netto i VAT.

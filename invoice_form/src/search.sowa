@@ -1,0 +1,12 @@
+desc Szukanie, w którym wielkość liter i polskie znaki nie mają znaczenia.
+
+fn plain(text: String) -> String
+  desc Małe litery bez polskich znaków.
+  example plain("Żółw Łódź") == "zolw lodz"
+
+fn search_words(search: String) -> List<String>
+  example search_words(" Żuraw  Łódź ") == ["zuraw", "lodz"]
+
+fn has_words(text: String, words: List<String>) -> Bool
+  desc Wszystkie słowa z {search_words} muszą być w tekście, w dowolnej kolejności.
+  example has_words("Żuraw Sport, Łódź", ["lodz", "zur"])

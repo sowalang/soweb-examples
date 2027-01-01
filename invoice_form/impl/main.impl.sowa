@@ -1,0 +1,36 @@
+fn main(web: Server)
+  catalog = Catalog(clients: all_clients(), products: all_products())
+  web.serve(request => handle(request, catalog))
+
+fn handle(request: Request, catalog: Catalog) -> Response
+  match request.method, request.path
+    Get, "/"       => return Ok(body: page(load(request.query, catalog)))
+    Post, "/issue" => return Ok(body: page(issue(load(request.body, catalog))))
+    _              => return NotFound(body: html"Nie ma takiej strony.")
+
+// Niepełna faktura wraca do formularza.
+fn issue(screen: Screen) -> Screen
+  match screen
+    IssuedScreen s => return s
+    FormScreen s =>
+      client = s.client as Client or return s
+      if total(s.lines) == 0
+        return s
+      return IssuedScreen(client: client, lines: s.lines, payment: s.payment, days: s.days)
+
+// Strona z ekranem i jego danymi. Dane czyta z niej soweb.js.
+fn page(screen: Screen) -> Html
+  return html"
+    <!doctype html>
+    <html lang="pl">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Nowa faktura</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="modulepreload" href="/app.js">
+    <script type="module" src="/soweb.js"></script>
+    <script type="module" src="/meter.js"></script>
+    <div id="screen" data-screen="{to_json(screen)}">{show(screen)}</div>
+    <output id="meter" aria-live="off"></output>
+    </html>
+    "

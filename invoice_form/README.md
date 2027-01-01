@@ -1,0 +1,33 @@
+# invoice_form
+
+Formularz faktury z podpowiedziami i zakładkami. Sprawdza pomysł z soweb: **ekran liczą te same funkcje na serwerze i w przeglądarce**.
+
+- [`change`](src/change.sowa) mówi, jaki ekran będzie po wpisaniu litery albo kliknięciu.
+- [`show`](src/screen.sowa) robi z ekranu HTML.
+- `AskServer` znaczy, że przeglądarka nie ma wszystkich danych, np. szuka wśród 4800 firm. To samo pytanie idzie wtedy do serwera.
+
+Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a odświeżenie i „wstecz” pokazują ten sam ekran.
+
+## Uruchomienie
+
+`sowa build --target js` jest na razie tylko w kompilatorze z gałęzi `js-pure-functions`.
+
+```sh
+sowa build --target js --only change,show invoice_form
+cp invoice_form/.sowa/app.js invoice_form/impl/public/app.js
+sowa build --native invoice_form
+invoice_form/.sowa/app
+```
+
+Strona jest pod http://127.0.0.1:7811. W rogu widać, czy ostatnią zmianę policzyła przeglądarka, czy serwer, i ile to trwało.
+
+Firmy, NIP-y i ceny są zmyślone. Faktura nigdzie się nie zapisuje.
+
+## Pliki dla przeglądarki
+
+| Plik | Co robi |
+| --- | --- |
+| `app.js` | `change` i `show` z Sowy, robi go kompilator |
+| `soweb.js` | woła je po każdym zdarzeniu i zmienia stronę; nie wie nic o fakturach |
+| `meter.js` | pokazuje czas ostatniej zmiany |
+| `style.css` | wygląd |

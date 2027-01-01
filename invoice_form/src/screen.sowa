@@ -1,0 +1,51 @@
+desc Ekran nowej faktury. Ekran to dane, a {show} robi z nich stronę.
+
+type Client
+  id: Int
+  name: String
+  nip: String
+  city: String
+  street: String
+
+type ChosenClient = Client | NoClient
+
+type Category = Wheels | Drive | Brakes | Comfort | Service
+
+type Product
+  id: Int
+  name: String
+  category: Category
+  unit: String
+  price: Money
+
+type Catalog
+  clients: List<Client>
+  products: List<Product>
+
+type Tab = BuyerTab | LinesTab | PaymentTab
+
+type Payment = Transfer | Card | Blik
+
+type Line
+  desc `quantity` to tekst z pola formularza, więc może być pusty albo błędny.
+  product: Product
+  quantity: String
+
+type Screen = FormScreen(
+    tab: Tab,
+    client: ChosenClient,
+    search: String,
+    found: List<Client>,
+    found_count: Int,
+    lines: List<Line>,
+    product_search: String,
+    products: List<Product>,
+    payment: Payment,
+    days: Int)
+  | IssuedScreen(client: Client, lines: List<Line>, payment: Payment, days: Int)
+  desc
+    `found` to najwyżej 150 pierwszych firm, które pasują do `search`, a `found_count` mówi, ile ich
+    jest wszystkich.
+
+fn show(screen: Screen) -> Html
+  property not contains(to_string(show(screen)), "<script")

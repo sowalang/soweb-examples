@@ -1,0 +1,17 @@
+fn amount(quantity: String) -> Int
+  n = parse_int(quantity) as Int or return 0
+  if n < 0 || n > 9999
+    return 0
+  return n
+
+fn net(lines: List<Line>) -> Money
+  var out = to_money(0, 2)
+  for l in lines
+    out = out + l.product.price * amount(l.quantity)
+  return out
+
+fn vat(lines: List<Line>) -> Money
+  return round(net(lines) * 0.23, 2)
+
+fn total(lines: List<Line>) -> Money
+  return net(lines) + vat(lines)

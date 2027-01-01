@@ -1,0 +1,41 @@
+// Zmyślone dane. NIP zaczyna się od 000, a takiego urzędu nie ma, więc nie trafi na prawdziwą firmę.
+fn all_clients() -> List<Client>
+  first = split("Bałtyk,Bystra,Czapla,Dąb,Echo,Fala,Gawra,Halny,Iskra,Jantar,Kormoran,Lipa,Łabędź,Mewa,Modrzew,Narew,Orlik,Ostoja,Perkoz,Puszcza,Rosa,Ryś,Sokół,Sosna,Szarotka,Świerk,Tatry,Tęcza,Wilga,Wisła,Zamieć,Zorza,Żbik,Żuraw,Źródło,Borsuk,Cis,Dzięcioł,Gronostaj,Jarzębina", ",")
+  second = split("Rowery,Kurier,Logistyka,Sport,Turystyka,Wypożyczalnia,Serwis,Eventy,Hostel,Kawiarnia,Szkoła,Fundacja,Studio,Market,Ogród,Kajaki,Bistro,Drukarnia,Przewozy,Klub", ",")
+  form = split("sp. z o.o.,S.A.,sp.j.", ",")
+  city = split("Warszawa,Kraków,Łódź,Wrocław,Poznań,Gdańsk,Szczecin,Bydgoszcz,Lublin,Białystok,Katowice,Gdynia,Częstochowa,Radom,Toruń,Sosnowiec,Kielce,Rzeszów,Olsztyn,Opole,Zakopane,Sopot,Augustów", ",")
+  street = split("Polna,Leśna,Słoneczna,Krótka,Szkolna,Ogrodowa,Lipowa,Brzozowa,Łąkowa,Kwiatowa,Kościuszki,Mickiewicza,Długa,Rowerowa,Nadrzeczna", ",")
+  var out = []
+  var i = 0
+  while i < 4800
+    name = at(first, i % 40) + " " + at(second, i / 40 % 20) + " " + at(form, i / 800 % 3)
+    number = pad_left(to_string(1000 + i * 137 % 9000), 4, "0")
+    last = pad_left(to_string(i % 1000), 3, "0")
+    nip = "000-" + pad_left(to_string(i / 1000 + 10), 2, "0") + "-" + pad_left(to_string(i * 7 % 100), 2, "0") + "-" + last
+    place = at(street, i * 11 % 15) + " " + to_string(number_in_street(number))
+    out = out + [Client(id: i + 1, name: name, nip: nip, city: at(city, i * 5 % 23), street: place)]
+    i = i + 1
+  return out
+
+fn number_in_street(number: String) -> Int
+  n = parse_int(number) as Int or 1
+  return n % 120 + 1
+
+fn all_products() -> List<Product>
+  wheels = rows(Wheels, "szt.", "Opona szosowa 28 mm|149.90;Opona gravelowa 40 mm|189.00;Opona górska 29 cali|219.00;Dętka 28 cali|24.90;Dętka 29 cali|27.90;Mleczko uszczelniające 250 ml|59.00;Koło przednie aluminiowe|489.00;Koło tylne aluminiowe|629.00;Szprycha stalowa|3.20;Zestaw łatek|12.50")
+  drive = rows(Drive, "szt.", "Łańcuch 11-rzędowy|139.00;Łańcuch 12-rzędowy|179.00;Kaseta 11-34|289.00;Kaseta 10-52|519.00;Przerzutka tylna|349.00;Korba 170 mm|599.00;Support wciskany|119.00;Linka przerzutki|14.90;Olej do łańcucha 100 ml|39.90")
+  brakes = rows(Brakes, "szt.", "Klocki hamulcowe żywiczne|45.00;Klocki hamulcowe metaliczne|59.00;Tarcza hamulcowa 160 mm|89.00;Tarcza hamulcowa 180 mm|99.00;Zacisk hydrauliczny|259.00;Przewód hamulcowy|49.00;Płyn hamulcowy 100 ml|29.90;Dźwignia hamulca|129.00")
+  comfort = rows(Comfort, "szt.", "Siodło szosowe|279.00;Siodło miejskie żelowe|159.00;Sztyca karbonowa 27,2 mm|389.00;Owijka kierownicy|69.00;Chwyty gumowe|49.90;Błotniki 28 cali|119.00;Bagażnik tylny|149.00;Sakwa wodoodporna 20 l|249.00;Lampka przednia 600 lm|199.00;Lampka tylna|89.00;Dzwonek mosiężny|39.00")
+  service = rows(Service, "usł.", "Przegląd podstawowy|149.00;Przegląd pełny|349.00;Centrowanie koła|60.00;Odpowietrzenie hamulca|80.00;Wymiana napędu|120.00;Regulacja przerzutek|50.00;Mycie i smarowanie|70.00;Montaż roweru z pudełka|180.00;Ustawienie pozycji|250.00;Transport roweru|95.00")
+  all = wheels + drive + brakes + comfort + service
+  var out = []
+  for p in all
+    out = out + [p with id: len(out) + 1]
+  return out
+
+fn rows(category: Category, unit: String, text: String) -> List<Product>
+  return split(text, ";").map(row => product_row(category, unit, split(row, "|")))
+
+fn product_row(category: Category, unit: String, cells: List<String>) -> Product
+  price = parse_money(at(cells, 1)) as Money or 0
+  return Product(id: 0, name: at(cells, 0), category: category, unit: unit, price: price)
