@@ -8,29 +8,36 @@ fn test_db(sent: Bytes) -> Bytes
   // Z formularza „drugi-raz” faktura już jest, więc baza odmawia zapisu.
   if contains(text, to_hex(to_bytes("drugi-raz"))) && contains(text, to_hex(to_bytes("insert into invoices")))
     return form_taken()
+  if not contains(text, to_hex(to_bytes("invoices")))
+    return postgres.fake(sent, accounts())
   columns = ["id", "number", "issued_on", "due_on", "data"]
   selected = "select id, number, issued_on, issued_on + (data->>'days')::int as due_on, data::text as data from invoices where "
-  issue = "with today as (select (now() at time zone 'Europe/Warsaw')::date as day), next as (insert into invoice_numbers as n (year, last, issued_on) select extract(year from day), 1, day from today on conflict (year) do update set last = n.last + 1, issued_on = greatest(n.issued_on, excluded.issued_on) returning year, last, issued_on) insert into invoices (number, issued_on, data, form) select last || '/' || year, issued_on, $1::text::jsonb, sha256(convert_to($2 || $1::text, 'UTF8')) from next returning id, number, issued_on, issued_on + (data->>'days')::int as due_on, data::text as data"
-  issued = selected + "form = sha256(convert_to($2 || $1::text, 'UTF8'))"
-  find = selected + "id = $1"
-  list = selected + "$1::bigint is null or id < $1 order by id desc limit 51"
+  issue = "with today as (select (now() at time zone 'Europe/Warsaw')::date as day), next as (insert into invoice_numbers as n (company_id, year, last, issued_on) select $3::bigint, extract(year from day), 1, day from today on conflict (company_id, year) do update set last = n.last + 1, issued_on = greatest(n.issued_on, excluded.issued_on) returning year, last, issued_on) insert into invoices (company_id, number, issued_on, data, form) select $3::bigint, last || '/' || year, issued_on, $1::text::jsonb, sha256(convert_to($2 || $1::text, 'UTF8')) from next returning id, number, issued_on, issued_on + (data->>'days')::int as due_on, data::text as data"
+  issued = selected + "company_id = $3 and form = sha256(convert_to($2 || $1::text, 'UTF8'))"
+  find = selected + "id = $1 and company_id = $2"
+  list = selected + "company_id = $2 and ($1::bigint is null or id < $1) order by id desc limit 51"
   data = to_json(chain_invoice())
   return postgres.fake(sent, [
-    postgres.Answer(sql: issue, values: [data, "pierwszy-raz"], columns: columns, rows: [row(7)]),
-    postgres.Answer(sql: issued, values: [data, "drugi-raz"], columns: columns, rows: [row(7)]),
-    postgres.Answer(sql: find, values: [7], columns: columns, rows: [row(7)]),
-    postgres.Answer(sql: find, values: [9], columns: columns, rows: []),
-    postgres.Answer(sql: find, values: [66], columns: columns, rows: [[66, "66/2027", "2027-01-05", "2027-01-12", "{}"]]),
-    postgres.Answer(sql: list, values: [NoValue], columns: columns, rows: invoice_rows(60, 51)),
-    postgres.Answer(sql: list, values: [51], columns: columns, rows: invoice_rows(50, 50)),
-    postgres.Answer(sql: list, values: [11], columns: columns, rows: invoice_rows(10, 10)),
-    postgres.Answer(sql: list, values: [1], columns: columns, rows: []),
+    postgres.Answer(sql: issue, values: [data, "pierwszy-raz", 1], columns: columns, rows: [row(7)]),
+    postgres.Answer(sql: issued, values: [data, "drugi-raz", 1], columns: columns, rows: [row(7)]),
+    postgres.Answer(sql: find, values: [7, 1], columns: columns, rows: [row(7)]),
+    postgres.Answer(sql: find, values: [9, 1], columns: columns, rows: []),
+    postgres.Answer(sql: find, values: [66, 1], columns: columns, rows: [[66, "66/2027", "2027-01-05", "2027-01-12", "{}"]]),
+    postgres.Answer(sql: list, values: [NoValue, 1], columns: columns, rows: invoice_rows(60, 51)),
+    postgres.Answer(sql: list, values: [51, 1], columns: columns, rows: invoice_rows(50, 50)),
+    postgres.Answer(sql: list, values: [11, 1], columns: columns, rows: invoice_rows(10, 10)),
+    postgres.Answer(sql: list, values: [1, 1], columns: columns, rows: []),
+    // Dąb nie ma faktury nr 7, bo wystawiła ją Sowa. Faktury 67 i listy od 67 baza nie powinna mu oddać.
+    postgres.Answer(sql: find, values: [7, 2], columns: columns, rows: []),
+    postgres.Answer(sql: find, values: [67, 2], columns: columns, rows: [row(67)]),
+    postgres.Answer(sql: list, values: [NoValue, 2], columns: columns, rows: []),
+    postgres.Answer(sql: list, values: [67, 2], columns: columns, rows: [row(66)]),
   ])
 
 // Dwa łańcuchy za przelew w 7 dni.
 fn chain_invoice() -> InvoiceData
   lines = [Line(product: at(all_products(), 10), quantity: "2")]
-  return InvoiceData(buyer: at(all_clients(), 113), items: [Item(product_id: 11, name: at(all_products(), 10).name, quantity: 2, unit: "szt.", price: 139)], payment: Transfer, days: 7, totals: totals(lines))
+  return InvoiceData(seller: sowa(), buyer: at(all_clients(), 113), items: [Item(product_id: 11, name: at(all_products(), 10).name, quantity: 2, unit: "szt.", price: 139)], payment: Transfer, days: 7, totals: totals(lines))
 
 fn row(id: Int) -> List<postgres.Value>
   return [id, to_string(id) + "/2027", "2027-01-05", "2027-01-12", to_json(chain_invoice())]
@@ -46,3 +53,76 @@ fn invoice_rows(first: Int, count: Int) -> List<List<postgres.Value>>
 fn form_taken() -> Bytes
   text = bytes([67]) + to_bytes("23505") + bytes([0, 77]) + to_bytes("duplicate key") + bytes([0, 0])
   return bytes([69, 0, 0, 0, len(text) + 4]) + text + bytes([90, 0, 0, 0, 5, 73])
+
+// Konta w atrapie. Jan wystawia faktury jako Sowa, a Ola jako Dąb. Pozostałe adresy i klucze to przypadki brzegowe.
+fn accounts() -> List<postgres.Answer>
+  session = "select p.id, p.email, c.id as company_id, c.name, c.address, c.nip from sessions s join people p on p.id = s.person_id join companies c on c.id = p.company_id where s.key_hash = sha256(convert_to($1, 'UTF8')) and s.expires_at > now()"
+  count = "insert into login_attempts as a (email, attempts, since) values ($1, 1, now()) on conflict (email) do update set attempts = case when a.since < now() - interval '15 minutes' then 1 else a.attempts + 1 end, since = case when a.since < now() - interval '15 minutes' then now() else a.since end returning attempts"
+  hash = "select password_hash from people where email = $1"
+  start = "insert into sessions (key_hash, person_id, expires_at) select sha256(convert_to($1, 'UTF8')), id, now() + interval '30 days' from people where email = $2 and password_hash = $3 for update returning person_id"
+  forget = "delete from login_attempts where email = $1 or since < now() - interval '15 minutes'"
+  save = "insert into people (email, password_hash, company_id) values ($1, $2, $3) on conflict (email) do update set password_hash = excluded.password_hash, company_id = excluded.company_id returning id, email"
+  delete = "delete from people where email = $1 returning id, email"
+  save_company = "insert into companies (name, address, nip) values ($1, $2, $3) on conflict (nip) do update set name = excluded.name, address = excluded.address returning id, name, address, nip"
+  company = "select id, name, address, nip from companies where nip = $1"
+  signed = ["id", "email", "company_id", "name", "address", "nip"]
+  person = ["id", "email"]
+  company_columns = ["id", "name", "address", "nip"]
+  return [
+    postgres.Answer(sql: session, values: [jan_key()], columns: signed, rows: [[1, "jan@firma.pl", 1, "Sowa & Syn", "Leśna 1, Toruń", "0000000017"]]),
+    postgres.Answer(sql: session, values: [ola_key()], columns: signed, rows: [[2, "ola@firma.pl", 2, "Dąb", "Polna 2, Łódź", "0000000000"]]),
+    postgres.Answer(sql: session, values: [old_key()], columns: signed, rows: []),
+    postgres.Answer(sql: session, values: [odd_key()], columns: signed, rows: [[3, "ewa@firma.pl", 3, "Zły NIP", "Polna 3", "123"]]),
+    postgres.Answer(sql: count, values: ["jan@firma.pl"], columns: ["attempts"], rows: [[10]]),
+    postgres.Answer(sql: hash, values: ["jan@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    postgres.Answer(sql: start, values: [jan_key(), "jan@firma.pl", password_in_db()], columns: ["person_id"], rows: [[1]]),
+    postgres.Answer(sql: forget, values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from sessions where expires_at < now()", values: [], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from sessions where key_hash = sha256(convert_to($1, 'UTF8'))", values: [jan_key()], columns: [], rows: [[]]),
+    postgres.Answer(sql: save, values: ["jan@firma.pl", password_in_db(), 1], columns: person, rows: [[1, "jan@firma.pl"]]),
+    postgres.Answer(sql: "delete from sessions where person_id = (select id from people where email = $1)", values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from login_attempts where email = $1", values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: delete, values: ["jan@firma.pl"], columns: person, rows: [[1, "jan@firma.pl"]]),
+    postgres.Answer(sql: save_company, values: ["Sowa & Syn", "Leśna 1, Toruń", "0000000017"], columns: company_columns, rows: [[1, "Sowa & Syn", "Leśna 1, Toruń", "0000000017"]]),
+    postgres.Answer(sql: company, values: ["0000000017"], columns: company_columns, rows: [[1, "Sowa & Syn", "Leśna 1, Toruń", "0000000017"]]),
+    postgres.Answer(sql: company, values: ["0000000000"], columns: company_columns, rows: []),
+    // Nie ma takiego konta.
+    postgres.Answer(sql: count, values: ["nikt@firma.pl"], columns: ["attempts"], rows: [[1]]),
+    postgres.Answer(sql: hash, values: ["nikt@firma.pl"], columns: ["password_hash"], rows: []),
+    postgres.Answer(sql: delete, values: ["nikt@firma.pl"], columns: person, rows: []),
+    // Jedenasta próba z dobrym hasłem.
+    postgres.Answer(sql: count, values: ["zbyt@firma.pl"], columns: ["attempts"], rows: [[11]]),
+    postgres.Answer(sql: hash, values: ["zbyt@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    // Hasło zmieniło się między sprawdzeniem a początkiem sesji.
+    postgres.Answer(sql: count, values: ["zmiana@firma.pl"], columns: ["attempts"], rows: [[1]]),
+    postgres.Answer(sql: hash, values: ["zmiana@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    postgres.Answer(sql: start, values: [jan_key(), "zmiana@firma.pl", password_in_db()], columns: ["person_id"], rows: []),
+    postgres.Answer(sql: forget, values: ["zmiana@firma.pl"], columns: [], rows: [[]]),
+  ]
+
+// Skrót hasła `correct horse battery` z tokenem `abcdefghijklmnopqrstuvwxyz234567`. Jest gotowy,
+// bo liczenie go przy każdym zapytaniu trwałoby 0,1 s.
+fn password_in_db() -> String
+  return "$scrypt$ln=14,r=8,p=5$abcdefghijklmnopqrstuvwxyz234567$x6PXGFt3T2kctxcovqW+/qI3ErqD+7z7f21O9Sx9asY"
+
+fn sowa() -> Company
+  return Company(id: 1, name: "Sowa & Syn", address: "Leśna 1, Toruń", nip: "0000000017")
+
+fn dab() -> Company
+  return Company(id: 2, name: "Dąb", address: "Polna 2, Łódź", nip: "0000000000")
+
+// Pierwszy `random.token()` w każdym teście, więc po zalogowaniu Jan dostaje właśnie ten klucz.
+fn jan_key() -> String
+  return "3cdp7qfpna7wsbc7avkxx5dzwwnf7ri7"
+
+fn ola_key() -> String
+  return "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+fn old_key() -> String
+  return "cccccccccccccccccccccccccccccccc"
+
+fn odd_key() -> String
+  return "dddddddddddddddddddddddddddddddd"
+
+fn signed_in(key: String | NoField) -> Cookies
+  return Cookies(session: key)

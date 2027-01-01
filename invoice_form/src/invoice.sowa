@@ -18,7 +18,8 @@ type Totals
   total: Money
 
 type InvoiceData
-  desc To, co wybrał człowiek, razem z kwotami.
+  desc To, co wybrał człowiek, razem z kwotami. Dane firm są skopiowane, więc ich zmiana nie zmieni starej faktury.
+  seller: Company
   buyer: Client
   items: List<SoldItem>(len(value) >= 1)
   payment: Payment

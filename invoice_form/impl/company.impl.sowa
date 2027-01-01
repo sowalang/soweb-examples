@@ -1,0 +1,7 @@
+fn nip_text(nip: Nip) -> String
+  var out = ""
+  for digit in chars(nip)
+    if len(out) == 3 || len(out) == 6 || len(out) == 9
+      out = out + "-"
+    out = out + digit
+  return out

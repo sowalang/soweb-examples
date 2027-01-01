@@ -29,13 +29,13 @@ fn change(screen: Screen, query: String) -> Answer
   if client == AskServer
     return AskServer
   if search == screen.search
-    return fill(fields, key, client as Client or NoClient, screen.found, screen.found_count, screen.products)
+    return fill(fields, screen.seller, key, client as Client or NoClient, screen.found, screen.found_count, screen.products)
   // Nowy tekst tylko zawęża stary, a serwer przysłał wszystkie firmy, które pasowały do starego.
   if screen.found_count > len(screen.found) || not starts_with(plain(search), plain(screen.search))
     return AskServer
   words = search_words(search)
   found = screen.found.filter(c => has_words(client_text(c), words))
-  return fill(fields, key, client as Client or NoClient, found, len(found), screen.products)
+  return fill(fields, screen.seller, key, client as Client or NoClient, found, len(found), screen.products)
 
 fn known_client(fields: Fields, s: Screen) -> Client | NoClient | AskServer
   id = fields.client as Int or return NoClient
@@ -50,8 +50,8 @@ fn known_client(fields: Fields, s: Screen) -> Client | NoClient | AskServer
       return AskServer
     NoClient => return AskServer
 
-fn load(query: String, catalog: Catalog) -> Screen
-  fields = query as Fields or return load("", catalog)
+fn load(query: String, seller: Company, catalog: Catalog) -> Screen
+  fields = query as Fields or return load("", seller, catalog)
   search = fields.search as String or ""
   words = search_words(search)
   var found = []
@@ -61,7 +61,7 @@ fn load(query: String, catalog: Catalog) -> Screen
       count = count + 1
       if count <= 150
         found = found + [c]
-  return fill(fields, fields.key as String or "", client_of(fields, catalog.clients), found, count, catalog.products)
+  return fill(fields, seller, fields.key as String or "", client_of(fields, catalog.clients), found, count, catalog.products)
 
 fn client_of(fields: Fields, clients: List<Client>) -> ChosenClient
   id = fields.client as Int or return NoClient
@@ -71,11 +71,12 @@ fn client_of(fields: Fields, clients: List<Client>) -> ChosenClient
   return NoClient
 
 // Wspólne dla przeglądarki i serwera: wykonuje naciśnięty przycisk i składa nowy ekran.
-fn fill(fields: Fields, key: String, client: ChosenClient, found: List<Client>, count: Int, products: List<Product>) -> Screen
+fn fill(fields: Fields, seller: Company, key: String, client: ChosenClient, found: List<Client>, count: Int, products: List<Product>) -> Screen
   added = fields.add as Int or -1
   lines = add_line(changed_lines(fields, products), added, products)
   current = fields.tab as Tab or BuyerTab
   return Screen(
+    seller: seller,
     key: key,
     tab: fields.go as Tab or current,
     client: kept_client(fields, client),

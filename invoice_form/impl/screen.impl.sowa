@@ -6,17 +6,14 @@ fn show(screen: Screen) -> Html
       <input type="hidden" name="key" value="{screen.key}">
       <input type="hidden" name="tab" value="{to_string(screen.tab)}">
       <section class="editor">
-        <header>
-          <p class="seller">Rowerownia Pod Dębem <a href="/invoices">Wystawione faktury</a></p>
-          <h1>Nowa faktura</h1>
-        </header>
+        <h1>Nowa faktura</h1>
         {tabs(screen)}
         {panel(BuyerTab, screen.tab, buyer(screen))}
         {panel(LinesTab, screen.tab, lines_editor(screen))}
         {panel(PaymentTab, screen.tab, payment_editor(screen))}
         {footer(screen)}
       </section>
-      {paper("Faktura", "podgląd", screen.client, items(screen.lines), totals(screen.lines), payment_note(screen.payment, screen.days))}
+      {paper("Faktura", "podgląd", screen.seller, screen.client, items(screen.lines), totals(screen.lines), payment_note(screen.payment, screen.days))}
     </form>
     "
 

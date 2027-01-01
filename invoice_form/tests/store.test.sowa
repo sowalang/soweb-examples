@@ -1,8 +1,8 @@
 fn ask(path: String, query: String) -> Request
-  return Request(method: Get, path: path, query: query, body: "")
+  return Request(method: Get, path: path, query: query, body: "", cookies: signed_in(jan_key()))
 
 fn send(body: String) -> Request
-  return Request(method: Post, path: "/issue", query: "", body: body)
+  return Request(method: Post, path: "/issue", query: "", body: body, cookies: signed_in(jan_key()))
 
 fn chain_form(key: String) -> String
   return "key=" + key + "&client=114&lines[0].product=11&lines[0].quantity=2&payment=Transfer&days=7"
@@ -12,14 +12,15 @@ fn text(response: Response) -> String
     Ok o =>
       page = o.body as Html or return "plik"
       return to_string(page)
+    Unauthorized u        => return "401 " + to_string(u.body)
     NotFound n            => return "404 " + to_string(n.body)
     Unavailable u         => return "503 " + to_string(u.body)
     InternalServerError e => return "500 " + to_string(e.body)
     Redirect r            => return "303 " + r.to
 
 test Wystawiona faktura ma stały adres, a powtórzone wysłanie prowadzi do tej samej
-  handle(send(chain_form("pierwszy-raz")), catalog(), db, random, terminal) == Redirect(to: "/invoices/7")
-  handle(send(chain_form("drugi-raz")), catalog(), db, random, terminal) == Redirect(to: "/invoices/7")
+  handle(send(chain_form("pierwszy-raz")), catalog(), db, random, terminal) == Redirect(to: "/invoices/7", cookies: signed_in(jan_key()))
+  handle(send(chain_form("drugi-raz")), catalog(), db, random, terminal) == Redirect(to: "/invoices/7", cookies: signed_in(jan_key()))
 
 test Faktury bez nabywcy, bez pozycji albo ze złą ilością nie da się wystawić
   nobody = text(handle(send("key=k&tab=PaymentTab&lines[0].product=11&lines[0].quantity=2"), catalog(), db, random, terminal))
@@ -46,7 +47,7 @@ test PDF ma numer w nazwie i to samo co strona
   file = answer.body as File or return false
   file.name == "Faktura 7-2027.pdf"
   slice(file.content, 0, 5) == to_bytes("%PDF-")
-  invoice = find_invoice(7, db) as Invoice or return false
+  invoice = find_invoice(7, sowa(), db) as Invoice or return false
   content = to_json(invoice_document(invoice))
   contains(content, "Faktura 7/2027") == true
   contains(content, "Data wystawienia: 5 stycznia 2027") == true
@@ -86,6 +87,6 @@ test Awaria bazy to 503, a zepsuty wiersz to 500
   handle(ask("/invoices/66", ""), catalog(), db, random, terminal) is InternalServerError
 
 test Płatność kartą i BLIKIEM nie ma terminu
-  invoice = find_invoice(7, db) as Invoice or return false
+  invoice = find_invoice(7, sowa(), db) as Invoice or return false
   payment_terms(invoice with data: (invoice.data with payment: Card)) == "Zapłacono kartą"
   payment_terms(invoice with data: (invoice.data with payment: Blik)) == "Zapłacono BLIK-iem"

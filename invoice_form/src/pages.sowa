@@ -1,4 +1,13 @@
-desc Strony z wystawionymi fakturami. Nie mają dostępu do bazy.
+desc Strony wokół formularza: logowanie i wystawione faktury. Nie mają dostępu do bazy.
+
+type LoginNote = LoginRefusal | FirstTry
+
+fn page(title: String, who: Person | LoggedOut, content: Html) -> Html
+  desc Cała strona. U góry jest firma, adres zalogowanej osoby i przycisk „Wyloguj”.
+
+fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
+  desc Formularz logowania. Po zalogowaniu otwiera się `next`.
+  property not contains(to_string(login_page(email, next, note)), "<script")
 
 fn invoice_page(invoice: Invoice) -> Html
   property not contains(to_string(invoice_page(invoice)), "<script")

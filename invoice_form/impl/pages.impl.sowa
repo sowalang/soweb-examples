@@ -1,3 +1,47 @@
+fn page(title: String, who: Person | LoggedOut, content: Html) -> Html
+  return html"
+    <!doctype html>
+    <html lang="pl">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title}</title>
+    <link rel="stylesheet" href="/style.css">
+    {bar(who)}
+    {content}
+    </html>
+    "
+
+fn bar(who: Person | LoggedOut) -> Html
+  match who
+    LoggedOut => return html""
+    Person p  => return html"
+      <header class="bar">
+        <strong>{p.company.name}</strong>
+        <nav><a href="/">Nowa faktura</a> <a href="/invoices">Faktury</a></nav>
+        <form method="post" action="/logout"><span>{p.email}</span> <button>Wyloguj</button></form>
+      </header>
+      "
+
+fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
+  return html"
+    <main class="login">
+      <h1>Zaloguj się</h1>
+      {login_note(note)}
+      <form method="post" action="/login">
+        <input type="hidden" name="next" value="{next}">
+        <label>E-mail <input type="email" name="email" value="{email}" autocomplete="username" required autofocus></label>
+        <label>Hasło <input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="main">Zaloguj</button>
+      </form>
+    </main>
+    "
+
+fn login_note(note: LoginNote) -> Html
+  match note
+    FirstTry      => return html""
+    WrongLogin    => return html"<p class='refusal' role='alert'>Zły adres albo hasło.</p>"
+    TooManyLogins => return html"<p class='refusal' role='alert'>Za dużo prób. Spróbuj ponownie za 15 minut.</p>"
+
 fn invoice_page(invoice: Invoice) -> Html
   d = invoice.data
   return html"
@@ -7,22 +51,15 @@ fn invoice_page(invoice: Invoice) -> Html
         <h1>Faktura {invoice.number}</h1>
         <p>Wystawiona {day(invoice.issued_on)}.</p>
         <p><a class="main" href="/invoices/{invoice.id}/pdf" target="_blank">Otwórz PDF</a></p>
-        <nav><a href="/">Wystaw następną</a> <a href="/invoices">Wszystkie faktury</a></nav>
       </section>
-      {paper("Faktura " + invoice.number, day(invoice.issued_on), d.buyer, d.items, d.totals, payment_terms(invoice))}
+      {paper("Faktura " + invoice.number, day(invoice.issued_on), d.seller, d.buyer, d.items, d.totals, payment_terms(invoice))}
     </div>
     "
 
 fn list_page(list: InvoiceList) -> Html
   return html"
     <main class="list">
-      <header>
-        <div>
-          <p class="seller">Rowerownia Pod Dębem</p>
-          <h1>Faktury</h1>
-        </div>
-        <a class="main" href="/">Nowa faktura</a>
-      </header>
+      <h1>Faktury</h1>
       {invoice_table(list)}
     </main>
     "
