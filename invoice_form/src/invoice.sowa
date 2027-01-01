@@ -1,4 +1,4 @@
-desc Kwoty na fakturze.
+desc Kwoty i teksty, które są na ekranie i w pliku PDF.
 
 fn amount(quantity: String) -> Int
   desc Ilość z pola formularza. Pusta, błędna, ujemna albo większa niż 9999 to 0.
@@ -12,3 +12,10 @@ fn vat(lines: List<Line>) -> Money
 
 fn total(lines: List<Line>) -> Money
   desc Do zapłaty: netto i VAT.
+
+fn money(value: Money) -> String
+  example money(12345.60) == "12 345,60 zł"
+
+fn payment_note(payment: Payment, days: Int) -> String
+  desc `days` liczy się tylko przy przelewie.
+  example payment_note(Transfer, 14) == "Przelew, 14 dni"

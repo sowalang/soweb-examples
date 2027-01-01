@@ -15,3 +15,21 @@ fn vat(lines: List<Line>) -> Money
 
 fn total(lines: List<Line>) -> Money
   return net(lines) + vat(lines)
+
+fn money(value: Money) -> String
+  parts = split(to_string(value), ".")
+  digits = chars(at(parts, 0))
+  var out = ""
+  var i = 0
+  for d in digits
+    if i > 0 && (len(digits) - i) % 3 == 0
+      out = out + " "
+    out = out + d
+    i = i + 1
+  return out + "," + at(parts, 1) + " zł"
+
+fn payment_note(payment: Payment, days: Int) -> String
+  match payment
+    Transfer => return "Przelew, " + to_string(days) + " dni"
+    Card     => return "Zapłacono kartą"
+    Blik     => return "Zapłacono BLIK-iem"

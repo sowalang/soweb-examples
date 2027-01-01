@@ -1,0 +1,33 @@
+fn invoice_document(invoice: IssuedScreen) -> pdf.Document
+  c = invoice.client
+  columns = [pdf.column("Nazwa"), pdf.numbers("Ilość"), pdf.numbers("Cena netto"), pdf.numbers("Wartość netto")]
+  sums = [
+    ["Netto", "", "", money(net(invoice.lines))],
+    ["VAT 23%", "", "", money(vat(invoice.lines))],
+    ["Do zapłaty", "", "", money(total(invoice.lines))],
+  ]
+  document = pdf.document("Faktura", "pl", [
+    pdf.heading("Faktura"),
+    pdf.Space(points: 8),
+    pdf.Columns(columns: [
+      side("Sprzedawca", "Rowerownia Pod Dębem", "Rowerowa 7, Toruń", "000-00-00-000"),
+      side("Nabywca", c.name, c.street + ", " + c.city, c.nip),
+    ]),
+    pdf.Space(points: 12),
+    pdf.table(columns, invoice.lines.map(l => document_row(l))) with totals: sums,
+    pdf.Space(points: 12),
+    pdf.paragraph(payment_note(invoice.payment, invoice.days)),
+  ])
+  return document with accent: "#006161", footer: "Przykład: firmy, NIP-y i ceny są zmyślone."
+
+fn side(title: String, name: String, address: String, nip: String) -> List<pdf.Item>
+  return [
+    pdf.paragraph(title) with size: 8, color: "#5b6668",
+    pdf.paragraph(name) with bold: true,
+    pdf.paragraph(address + "\nNIP " + nip),
+  ]
+
+fn document_row(line: Line) -> List<String>
+  count = amount(line.quantity)
+  p = line.product
+  return [p.name, to_string(count) + " " + p.unit, money(p.price), money(p.price * count)]

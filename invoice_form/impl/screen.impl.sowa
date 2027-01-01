@@ -271,12 +271,6 @@ fn checked(yes: Bool) -> Html
     return html" checked"
   return html""
 
-fn payment_note(payment: Payment, days: Int) -> String
-  match payment
-    Transfer => return "Przelew, " + to_string(days) + " dni"
-    Card     => return "Zapłacono kartą"
-    Blik     => return "Zapłacono BLIK-iem"
-
 // ---------- podgląd faktury ----------
 
 fn paper(status: String, client: ChosenClient, lines: List<Line>, payment: String) -> Html
@@ -318,26 +312,34 @@ fn issued_page(s: IssuedScreen) -> Html
         <svg class="done" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M15 25l6.5 6.5L34 18"/></svg>
         <h1>Faktura jest gotowa</h1>
         <p>To przykład, więc nigdzie się nie zapisała.</p>
-        <p><a class="main" href="/">Wystaw następną</a></p>
+        {pdf_form(s)}
+        <p><a href="/">Wystaw następną</a></p>
       </section>
       {paper("wystawiona", s.client, s.lines, payment_note(s.payment, s.days))}
     </div>
     "
 
-// ---------- teksty ----------
-
-// 12 345,60 zł
-fn money(value: Money) -> String
-  parts = split(to_string(value), ".")
-  digits = chars(at(parts, 0))
-  var out = ""
-  var i = 0
-  for d in digits
-    if i > 0 && (len(digits) - i) % 3 == 0
-      out = out + " "
-    out = out + d
+// Nic nie jest zapisane, więc pytanie o PDF niesie całą fakturę w tych samych polach co formularz.
+fn pdf_form(s: IssuedScreen) -> Html
+  var i = -1
+  var fields = []
+  for l in s.lines
     i = i + 1
-  return out + "," + at(parts, 1) + " zł"
+    fields = fields + [html"
+      <input type="hidden" name="lines[{i}].product" value="{l.product.id}">
+      <input type="hidden" name="lines[{i}].quantity" value="{l.quantity}">
+      "]
+  return html"
+    <form method="get" action="/invoice.pdf" target="_blank">
+      <input type="hidden" name="client" value="{s.client.id}">
+      {fields}
+      <input type="hidden" name="payment" value="{to_string(s.payment)}">
+      <input type="hidden" name="days" value="{s.days}">
+      <button class="main">Otwórz PDF</button>
+    </form>
+    "
+
+// ---------- teksty ----------
 
 // Zaznacza w tekście szukane słowa, także wpisane bez polskich znaków.
 fn highlight(text: String, search: String) -> Html

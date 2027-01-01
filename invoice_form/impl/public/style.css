@@ -146,6 +146,7 @@ footer { display: flex; align-items: center; justify-content: flex-end; gap: 1re
 
 .issued .editor { padding: 3rem 2rem; }
 .issued .editor > * + * { margin-top: 1rem; }
+.issued p a { color: var(--accent); font-weight: 600; text-underline-offset: 0.25em; }
 .done { width: 56px; height: 56px; color: var(--accent); stroke-width: 2.5; }
 
 #meter { position: fixed; right: 1rem; bottom: 1rem; padding: 0.35rem 0.85rem; border-radius: 99px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: oklch(96% 0.01 200); background: oklch(25% 0.035 210 / 0.92); }

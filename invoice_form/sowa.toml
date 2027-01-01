@@ -3,7 +3,9 @@
 name = "invoice_form"
 
 [libraries]
-soweb = { git = "https://github.com/sowalang/soweb", version = "0.3.0", commit = "87496df564e34e6308fd1385072bdb08842e85d4", hash = "sha384-bc7ac3d5feba690fcfa5a7b6a6e91853a66b2bdf4c289c24987a87980c864e11f8389bd0b8fe816c40df35b328b2896a" }
+soweb = { git = "https://github.com/sowalang/soweb", version = "0.3.0", commit = "7313f831871dd0383e3de1d81cbb52c5ea24ec4c", hash = "sha384-b698acb13f14da0f08896743216508711e3137984ce9b19bce6016e96fd4eb8e57c070599fd3072190879524124199e2" }
+crypto = { git = "https://github.com/sowalang/crypto", version = "0.1.0", commit = "8ad40abceb2ecacfbe2c2bea42a6b63f9125c190", hash = "sha384-1e1d5611d824bc816a471725537396d3237e451b92afc8dd3d8da1cbf5afde51b887172ee7e7cbea14a3fe3f6458fd0a" }
+pdf = { git = "https://github.com/sowalang/pdf", version = "0.1.0", commit = "937888841725ef44346aa94ed520859c4a6f05a0", hash = "sha384-5c71b3de6ada8ee9a78f9459bb5e1f36b3cd721d7d4aa2c65f3143f6befb85e4779ead22677b318e3651787709038018" }
 
 [resources]
 web = { type = "Server", listen = "127.0.0.1:7811", static = "impl/public" }

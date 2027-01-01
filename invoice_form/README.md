@@ -8,7 +8,13 @@ Formularz faktury z podpowiedziami i zakładkami, na [soweb](https://github.com/
 
 Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a odświeżenie i „wstecz” pokazują ten sam ekran.
 
+Gotową fakturę można otworzyć jako PDF. Układa ją [`invoice_document`](src/document.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf), na serwerze.
+
+![Formularz faktury: po lewej szukanie nabywcy, po prawej podgląd](screenshot.png)
+
 ## Uruchomienie
+
+Potrzebna jest Sowa nowsza niż 0.3.0, z [`--target js`](https://github.com/sowalang/sowa/blob/main/docs/browser.md#same-funkcje-jako-javascript) i [plikami w odpowiedzi serwera](https://github.com/sowalang/sowa/pull/151).
 
 ```sh
 sowa build --target js --only change,show invoice_form

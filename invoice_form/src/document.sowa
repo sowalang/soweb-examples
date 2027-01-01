@@ -1,0 +1,4 @@
+desc Faktura do wydruku i do wysłania.
+
+fn invoice_document(invoice: IssuedScreen) -> pdf.Document
+  desc To samo, co na ekranie gotowej faktury, na kartkach A4. Plik robi z tego `pdf.render`.
