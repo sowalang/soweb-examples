@@ -1,10 +1,10 @@
 desc Klient, dane z formularza i akcje.
 
-type ClientId   = Int(α > 0)
-type ClientName = String(len(trim(α)) > 0 && len(α) <= 200)
-type Nip        = String(len(α) == 10 && only_digits(α) && nip_checksum_ok(α))
+type ClientId   = Int(value > 0)
+type ClientName = String(len(trim(value)) > 0 && len(value) <= 200)
+type Nip        = String(len(value) == 10 && only_digits(value) && nip_checksum_ok(value))
   desc Numer NIP: 10 cyfr, bez kresek i spacji, z poprawną sumą kontrolną.
-type Email      = String(valid_email(α))
+type Email      = String(valid_email(value))
 
 type Client
   id: ClientId
