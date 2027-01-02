@@ -1,5 +1,5 @@
 test Polecenia z terminala
-  read_command(["company", "000 000 00 17", " Sowa ", " Leśna 1 "]) == SaveCompany(data: CompanyData(name: "Sowa", address: "Leśna 1", nip: "0000000017"))
+  read_command(["company", "000 000 00 17", " Sowa ", " Leśna 1 "]) == SaveCompany(data: accounts.CompanyData(name: "Sowa", address: "Leśna 1", nip: "0000000017"))
   read_command(["company", "0000000018", "Sowa", "Leśna 1"]) == WrongCompany
   read_command(["company", "0000000017", " ", "Leśna 1"]) == WrongCompany
   read_command(["company", "0000000017", "Sowa", ""]) == WrongCompany

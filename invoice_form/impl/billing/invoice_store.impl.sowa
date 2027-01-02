@@ -16,16 +16,16 @@ fn issue_invoice(data: InvoiceData, form: String, db: Tcp) -> Invoice(value.data
       return q
     TcpError => return TcpError
 
-fn the_invoice(rows: postgres.Rows, company: Company) -> Invoice | StoreError
+fn the_invoice(rows: postgres.Rows, company: accounts.Company) -> Invoice | StoreError
   match only_invoice(rows, company)
     Invoice i    => return i
     NoInvoice    => return BadRow
     StoreError e => return e
 
-fn find_invoice(id: InvoiceId, company: Company, db: Tcp) -> Invoice(value.data.seller.id == company.id) | NoInvoice | StoreError
+fn find_invoice(id: InvoiceId, company: accounts.Company, db: Tcp) -> Invoice(value.data.seller.id == company.id) | NoInvoice | StoreError
   return try only_invoice(try postgres.query(find_sql(), [id, company.id], db), company)
 
-fn find_invoices(before: Before, company: Company, db: Tcp) -> InvoiceList | StoreError
+fn find_invoices(before: Before, company: accounts.Company, db: Tcp) -> InvoiceList | StoreError
   found = try invoices(try postgres.query(list_sql(), [before_value(before), company.id], db), company)
   var page = []
   for invoice in found
@@ -38,13 +38,13 @@ fn before_value(before: Before) -> postgres.Value
     InvoiceId id => return id
     Newest       => return NoValue
 
-fn only_invoice(rows: postgres.Rows, company: Company) -> Invoice | NoInvoice | StoreError
+fn only_invoice(rows: postgres.Rows, company: accounts.Company) -> Invoice | NoInvoice | StoreError
   match try invoices(rows, company)
     [invoice] => return invoice
     _ => return NoInvoice
 
 // Cudza faktura nie wyjdzie stąd nawet wtedy, gdy ktoś zepsuje zapytanie.
-fn invoices(rows: postgres.Rows, company: Company) -> List<Invoice> | StoreError
+fn invoices(rows: postgres.Rows, company: accounts.Company) -> List<Invoice> | StoreError
   stored = postgres.json(rows) as List<StoredInvoice> or return BadRow
   var all = []
   for s in stored

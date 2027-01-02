@@ -6,7 +6,7 @@ fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
 fn run(command: Command, db: Tcp, web: Server, random: Random, terminal: Terminal)
   match command
     StartServer =>
-      catalog = Catalog(clients: all_clients(), products: all_products())
+      catalog = Catalog(clients: crm.all_clients(), products: billing.all_products())
       web.serve(request => handle(request, catalog, db, random, terminal))
     SaveCompany c  => add_company(c.data, db, terminal)
     SavePerson p   => add_person(p.email, p.nip, db, random, terminal)
@@ -15,28 +15,28 @@ fn run(command: Command, db: Tcp, web: Server, random: Random, terminal: Termina
     WrongPerson    => stop("Zły adres e-mail albo NIP.", terminal)
     UnknownCommand => stop("Użycie:\n  company NIP NAZWA ADRES\n  user E-MAIL NIP-FIRMY\n  delete-user E-MAIL", terminal)
 
-fn add_company(data: CompanyData, db: Tcp, terminal: Terminal)
-  match save_company(data, db)
-    Company c    => terminal.write(c.name + ", " + c.address + ", NIP " + nip_text(c.nip) + ": zapisano.\n")
-    StoreError e => stop(reason(e), terminal)
+fn add_company(data: accounts.CompanyData, db: Tcp, terminal: Terminal)
+  match accounts.save_company(data, db)
+    accounts.Company c => terminal.write(c.name + ", " + c.address + ", NIP " + accounts.nip_text(c.nip) + ": zapisano.\n")
+    StoreError e       => stop(reason(e), terminal)
 
 // Hasło losuje program, więc nie zostaje w historii terminala i zawsze jest długie.
-fn add_person(email: Email, nip: Nip, db: Tcp, random: Random, terminal: Terminal)
-  match find_company(nip, db)
-    NoCompany    => stop("Nie ma firmy z tym NIP-em. Załóż ją: company NIP NAZWA ADRES", terminal)
-    StoreError e => stop(reason(e), terminal)
-    Company company =>
+fn add_person(email: accounts.Email, nip: accounts.Nip, db: Tcp, random: Random, terminal: Terminal)
+  match accounts.find_company(nip, db)
+    accounts.NoCompany => stop("Nie ma firmy z tym NIP-em. Załóż ją: company NIP NAZWA ADRES", terminal)
+    StoreError e       => stop(reason(e), terminal)
+    accounts.Company company =>
       password = random.token()
-      match save_person(email, company, password, random.token(), db)
+      match accounts.save_person(email, company, password, random.token(), db)
         StoreError e => stop(reason(e), terminal)
-        Person p =>
+        accounts.Person p =>
           terminal.write(p.email + " wystawia faktury jako " + company.name + " i ma nowe hasło:\n" + password + "\nDrugi raz go nie zobaczysz.\n")
 
 fn remove_person(email: String, db: Tcp, terminal: Terminal)
-  match delete_person(email, db)
-    PersonDeleted => terminal.write("Usunięto konto " + email + ".\n")
-    NoPerson      => stop("Nie ma konta " + email + ".", terminal)
-    StoreError e  => stop(reason(e), terminal)
+  match accounts.delete_person(email, db)
+    accounts.PersonDeleted => terminal.write("Usunięto konto " + email + ".\n")
+    accounts.NoPerson      => stop("Nie ma konta " + email + ".", terminal)
+    StoreError e           => stop(reason(e), terminal)
 
 fn stop(text: String, terminal: Terminal)
   terminal.write_error(text + "\n")

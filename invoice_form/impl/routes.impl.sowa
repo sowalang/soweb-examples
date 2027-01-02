@@ -1,18 +1,18 @@
 fn handle(request: Request, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
   if request.method == Post && segments(request.path) == ["login"]
-    return post_login(request, db, random, terminal)
-  match find_person(request.cookies.session, db)
-    Person p     => return handle_person(request, p, catalog, db, random, terminal)
-    LoggedOut    => return ask_login(request)
-    StoreError e => return broken(e, request, LoggedOut, terminal)
+    return accounts.post_login(request, db, random, terminal)
+  match accounts.find_person(request.cookies.session, db)
+    accounts.Person p  => return handle_person(request, p, catalog, db, random, terminal)
+    accounts.LoggedOut => return accounts.ask_login(request)
+    StoreError e       => return broken(e, request, accounts.LoggedOut, terminal)
 
-fn handle_person(request: Request, person: Person, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+fn handle_person(request: Request, person: accounts.Person, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
   match request.method, segments(request.path)
-    Get,  []                      => return get_form(request, person, catalog, random)
-    Post, ["issue"]               => return post_issue(request, person, catalog, db, random, terminal)
-    Get,  ["invoices"]            => return get_invoices(request, person, db, terminal)
-    Get,  ["invoices", id]        => return get_invoice(id, request, person, db, terminal)
-    Get,  ["invoices", id, "pdf"] => return get_invoice_pdf(id, request, person, db, terminal)
+    Get,  []                      => return billing.get_form(request, person, catalog, random)
+    Post, ["issue"]               => return billing.post_issue(request, person, catalog, db, random, terminal)
+    Get,  ["invoices"]            => return billing.get_invoices(request, person, db, terminal)
+    Get,  ["invoices", id]        => return billing.get_invoice(id, request, person, db, terminal)
+    Get,  ["invoices", id, "pdf"] => return billing.get_invoice_pdf(id, request, person, db, terminal)
     Get,  ["login"]               => return Redirect(to: "/", cookies: request.cookies)
-    Post, ["logout"]              => return post_logout(request, person, db, terminal)
+    Post, ["logout"]              => return accounts.post_logout(request, person, db, terminal)
     _ => return not_found(person)

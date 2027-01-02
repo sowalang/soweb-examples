@@ -6,4 +6,4 @@ fn invoice_page(invoice: Invoice) -> Html
 fn list_page(list: InvoiceList) -> Html
   property not contains(to_string(list_page(list)), "<script")
 
-fn paper(title: String, note: String, seller: Company, buyer: ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html
+fn paper(title: String, note: String, seller: accounts.Company, buyer: crm.ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html

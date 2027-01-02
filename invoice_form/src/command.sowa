@@ -1,10 +1,10 @@
 desc Polecenia z terminala: firmy i konta.
 
-type Command = StartServer | SaveCompany(data: CompanyData) | SavePerson(email: Email, nip: Nip)
+type Command = StartServer | SaveCompany(data: accounts.CompanyData) | SavePerson(email: accounts.Email, nip: accounts.Nip)
   | DeletePerson(email: String) | WrongCompany | WrongPerson | UnknownCommand
   desc Co napisano w terminalu po `--`. `WrongCompany` to także znak, którego nie ma w foncie faktury.
 
 fn read_command(args: List<String>) -> Command
   example read_command([]) == StartServer
-  example read_command(["company", "000-00-00-017", "Sowa", "Leśna 1, Toruń"]) == SaveCompany(data: CompanyData(name: "Sowa", address: "Leśna 1, Toruń", nip: "0000000017"))
+  example read_command(["company", "000-00-00-017", "Sowa", "Leśna 1, Toruń"]) == SaveCompany(data: accounts.CompanyData(name: "Sowa", address: "Leśna 1, Toruń", nip: "0000000017"))
   example read_command(["user", "jan@firma.pl", "0000000017"]) == SavePerson(email: "jan@firma.pl", nip: "0000000017")

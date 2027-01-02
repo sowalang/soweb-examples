@@ -1,0 +1,13 @@
+desc Co robią adresy faktur. Same adresy są w {handle}.
+
+fn get_form(request: Request, person: accounts.Person, catalog: Catalog, random: Random) -> Response
+  desc Nowa faktura. Pola z adresu są już wypełnione.
+
+fn post_issue(request: Request, person: accounts.Person, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  desc Wystawia fakturę i odsyła na jej stały adres. Niepełna wraca do formularza.
+
+fn get_invoices(request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+
+fn get_invoice(id: String, request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+
+fn get_invoice_pdf(id: String, request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response

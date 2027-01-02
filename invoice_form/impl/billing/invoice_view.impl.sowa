@@ -46,7 +46,7 @@ fn older(list: InvoiceList) -> Html
   last = at(list.invoices, len(list.invoices) - 1)
   return html"<nav><a href='/invoices?before={last.id}'>Starsze</a></nav>"
 
-fn paper(title: String, note: String, seller: Company, buyer: ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html
+fn paper(title: String, note: String, seller: accounts.Company, buyer: crm.ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html
   rows = items.map(i => html"
     <tr id="paper-{i.product_id}"><td>{i.name}</td><td>{i.quantity} {i.unit}</td><td>{money(i.price * i.quantity)}</td></tr>
     ")
@@ -57,7 +57,7 @@ fn paper(title: String, note: String, seller: Company, buyer: ChosenClient, item
         <span>{note}</span>
       </div>
       <div class="sides">
-        <div><h2>Sprzedawca</h2><p><strong>{seller.name}</strong><br>{seller.address}<br>NIP {nip_text(seller.nip)}</p></div>
+        <div><h2>Sprzedawca</h2><p><strong>{seller.name}</strong><br>{seller.address}<br>NIP {accounts.nip_text(seller.nip)}</p></div>
         <div><h2>Nabywca</h2>{paper_client(buyer)}</div>
       </div>
       <table>
@@ -73,7 +73,7 @@ fn paper(title: String, note: String, seller: Company, buyer: ChosenClient, item
     </aside>
     "
 
-fn paper_client(client: ChosenClient) -> Html
+fn paper_client(client: crm.ChosenClient) -> Html
   match client
-    Client c => return html"<p id='paper-client'><strong>{c.name}</strong><br>{c.street}, {c.city}<br>NIP {c.nip}</p>"
-    NoClient => return html"<div class='blank'><i></i><i></i><i></i></div>"
+    crm.Client c => return html"<p id='paper-client'><strong>{c.name}</strong><br>{c.street}, {c.city}<br>NIP {c.nip}</p>"
+    crm.NoClient => return html"<div class='blank'><i></i><i></i><i></i></div>"

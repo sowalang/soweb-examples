@@ -1,8 +1,5 @@
 desc Logowanie i sesja.
 
-type LocalPath = String(starts_with(value, "/") && not starts_with(value, "//") && not starts_with(value, "/\\"))
-  desc Adres w tej aplikacji. `//inna.pl` i `/\inna.pl` przeglądarka otworzyłaby jako inną stronę.
-
 type LoginForm
   desc Pola formularza dokładnie tak, jak przyszły. `next` to strona, którą ktoś chciał otworzyć.
   email: String

@@ -2,11 +2,11 @@ fn read_command(args: List<String>) -> Command
   match args
     [] => return StartServer
     ["company", nip, name, address] =>
-      return SaveCompany(data: CompanyData(
-        name: printable(name) as FilledText or return WrongCompany,
-        address: printable(address) as FilledText or return WrongCompany,
-        nip: digits(nip) as Nip or return WrongCompany))
-    ["user", email, nip]   => return SavePerson(email: email as Email or return WrongPerson, nip: digits(nip) as Nip or return WrongPerson)
+      return SaveCompany(data: accounts.CompanyData(
+        name: printable(name) as accounts.FilledText or return WrongCompany,
+        address: printable(address) as accounts.FilledText or return WrongCompany,
+        nip: digits(nip) as accounts.Nip or return WrongCompany))
+    ["user", email, nip]   => return SavePerson(email: email as accounts.Email or return WrongPerson, nip: digits(nip) as accounts.Nip or return WrongPerson)
     ["delete-user", email] => return DeletePerson(email: email)
     _ => return UnknownCommand
 

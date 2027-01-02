@@ -27,16 +27,19 @@ Firmy, NIP-y i ceny są zmyślone.
 
 ## Gdzie co leży
 
-Układ jest taki jak w [każdej aplikacji na soweb](https://github.com/sowalang/soweb#gdzie-co-leży): nazwa pliku mówi, czego dotyczy i co robi.
+Układ jest taki jak w [każdej aplikacji na soweb](https://github.com/sowalang/soweb#gdzie-co-leży): katalog to dział, a nazwa pliku mówi, czego dotyczy i co robi.
 
-| Plik w `src/` | Co w nim jest |
+| W `src/` | Co w nim jest |
 | --- | --- |
 | [routes](src/routes.sowa) | adresy; sama ich lista jest w [impl/routes.impl.sowa](impl/routes.impl.sowa) |
-| `invoice`, `company`, `person`, `login`, `client`, `product` | typy i zasady, bez bazy i bez HTML |
-| `…_store` | zapis i odczyt z bazy |
-| `…_controller` | co robi każdy adres |
-| `…_view`, `invoice_pdf` | strony i plik PDF |
+| [billing/](src/billing/) | faktury: typy, baza, adresy, strony i PDF, a także cennik |
+| [crm/](src/crm/) | nabywcy |
+| [accounts/](src/accounts/) | firmy, konta i logowanie |
 | [invoice_form](src/invoice_form.sowa), [invoice_form_view](src/invoice_form_view.sowa) | ekran formularza, który działa też w przeglądarce |
+| `web`, `store`, `layout_view`, `search` | wspólne dla wszystkich działów |
+| `main`, `command` | start programu i polecenia z terminala |
+
+Z innego działu woła się z jego nazwą: `billing.find_invoice`, `crm.Client`. Formularz leży poza `billing/`, bo `soweb.js` szuka `change` i `show` bez nazwy działu.
 
 Kod jest pod tą samą nazwą w `impl/`, a testy w `tests/`.
 
@@ -50,10 +53,10 @@ Kod jest pod tą samą nazwą w `impl/`, a testy w `tests/`.
 
 Serwer może wtedy działać. Nowe hasło i usunięcie konta od razu kończą wszystkie sesje tej osoby.
 
-- **Cudzej faktury nie da się otworzyć.** `find_invoice` w [src/invoice_store.sowa](src/invoice_store.sowa) przyjmuje firmę i ma w wyniku warunek, że faktura jest od niej. Cudza faktura to dla strony to samo co brak faktury: 404.
+- **Cudzej faktury nie da się otworzyć.** `find_invoice` w [src/billing/invoice_store.sowa](src/billing/invoice_store.sowa) przyjmuje firmę i ma w wyniku warunek, że faktura jest od niej. Cudza faktura to dla strony to samo co brak faktury: 404.
 - **Firma pochodzi z konta, a nie z formularza.** Nie ma pola, w którym dałoby się podać inną.
 - **Sesja może wygasnąć w trakcie pisania.** Po zalogowaniu wraca ten sam, wypełniony formularz.
-- **Hasła i sesje są w bazie tylko jako skróty.** Logowanie jest w [src/login_store.sowa](src/login_store.sowa), a konta w [src/person_store.sowa](src/person_store.sowa). To kod tej aplikacji, a nie frameworka.
+- **Hasła i sesje są w bazie tylko jako skróty.** Logowanie jest w [src/accounts/login_store.sowa](src/accounts/login_store.sowa), a konta w [src/accounts/person_store.sowa](src/accounts/person_store.sowa). To kod tej aplikacji, a nie frameworka.
 
 ## Formularz
 
@@ -72,11 +75,11 @@ Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a 
 | `/invoices/7` | strona faktury |
 | `/invoices/7/pdf` | ta sama faktura jako PDF |
 
-- **Niepełnej faktury nie da się zapisać.** [`invoice_data`](src/invoice.sowa) robi z ekranu `InvoiceData` albo mówi, czego brakuje. Zapis w [src/invoice_store.sowa](src/invoice_store.sowa) przyjmuje tylko `InvoiceData`.
+- **Niepełnej faktury nie da się zapisać.** [`invoice_data`](src/billing/invoice.sowa) robi z ekranu `InvoiceData` albo mówi, czego brakuje. Zapis w [src/billing/invoice_store.sowa](src/billing/invoice_store.sowa) przyjmuje tylko `InvoiceData`.
 - **Numery nie mają dziur.** Numer i faktura powstają w jednym zapytaniu, więc nieudany zapis nie zużywa numeru. Każda firma i każdy rok liczą się od 1.
 - **Jeden formularz to jedna faktura.** Formularz ma losowy klucz. Podwójne kliknięcie albo ponowienie po zerwanym połączeniu prowadzi do tej samej faktury, a nie do drugiej.
 - **Wystawiona faktura się nie zmienia.** W bazie są dane sprzedawcy i nabywcy, ceny i sumy z chwili wystawienia, a nie odwołania do firmy i katalogu.
-- **PDF powstaje na żądanie.** Układa go [`invoice_document`](src/invoice_pdf.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf).
+- **PDF powstaje na żądanie.** Układa go [`invoice_document`](src/billing/invoice_pdf.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf).
 
 ## Czego nie ma
 
@@ -85,7 +88,7 @@ Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a 
 - **Zmiany hasła na stronie.** Nowe hasło robi polecenie `user`.
 - **Limitu prób dla komputera.** Po 10 próbach w ciągu 15 minut logowanie na dany adres e-mail jest zablokowane, także z dobrym hasłem. Kto zna czyjś adres, może więc zablokować mu logowanie. Osób już zalogowanych to nie dotyczy.
 - **Korekt, usuwania i oznaczania jako zapłacone.**
-- **Klientów i produktów w bazie.** Są w kodzie, w [impl/client.impl.sowa](impl/client.impl.sowa) i [impl/product.impl.sowa](impl/product.impl.sowa).
+- **Klientów i produktów w bazie.** Są w kodzie, w [impl/crm/client.impl.sowa](impl/crm/client.impl.sowa) i [impl/billing/product.impl.sowa](impl/billing/product.impl.sowa).
 
 ## Pliki dla przeglądarki
 

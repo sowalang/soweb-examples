@@ -11,7 +11,7 @@ fn invoice_document(invoice: Invoice) -> pdf.Document
     pdf.paragraph("Data wystawienia: " + day(invoice.issued_on)),
     pdf.Space(points: 8),
     pdf.Columns(columns: [
-      side("Sprzedawca", d.seller.name, d.seller.address, nip_text(d.seller.nip)),
+      side("Sprzedawca", d.seller.name, d.seller.address, accounts.nip_text(d.seller.nip)),
       side("Nabywca", d.buyer.name, d.buyer.street + ", " + d.buyer.city, d.buyer.nip),
     ]),
     pdf.Space(points: 12),

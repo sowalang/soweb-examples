@@ -13,7 +13,7 @@ fn show(screen: Screen) -> Html
         {panel(PaymentTab, screen.tab, payment_editor(screen))}
         {footer(screen)}
       </section>
-      {paper("Faktura", "podgląd", screen.seller, screen.client, items(screen.lines), totals(screen.lines), payment_note(screen.payment, screen.days))}
+      {billing.paper("Faktura", "podgląd", screen.seller, screen.client, billing.items(screen.lines), billing.totals(screen.lines), billing.payment_note(screen.payment, screen.days))}
     </form>
     "
 
@@ -76,26 +76,26 @@ fn disabled(yes: Bool) -> Html
   return html""
 
 fn ready(s: Screen) -> Bool
-  match invoice_data(s)
-    InvoiceData => return true
-    Missing     => return false
+  match billing.invoice_data(s)
+    billing.InvoiceData => return true
+    billing.Missing     => return false
 
-fn client_done(client: ChosenClient) -> Bool
-  return client != NoClient
+fn client_done(client: crm.ChosenClient) -> Bool
+  return client != crm.NoClient
 
 fn missing(s: Screen) -> Html
-  match invoice_data(s)
-    InvoiceData     => return html""
-    MissingBuyer    => return html"<p class='missing'>Wybierz jeszcze nabywcę.</p>"
-    MissingItems    => return html"<p class='missing'>Dodaj choć jedną pozycję.</p>"
-    WrongQuantity w => return html"<p class='missing'>Popraw ilość: {w.product}.</p>"
+  match billing.invoice_data(s)
+    billing.InvoiceData     => return html""
+    billing.MissingBuyer    => return html"<p class='missing'>Wybierz jeszcze nabywcę.</p>"
+    billing.MissingItems    => return html"<p class='missing'>Dodaj choć jedną pozycję.</p>"
+    billing.WrongQuantity w => return html"<p class='missing'>Popraw ilość: {w.product}.</p>"
 
 // ---------- nabywca ----------
 
 fn buyer(s: Screen) -> Html
   match s.client
-    NoClient => return client_search(s)
-    Client c => return html"
+    crm.NoClient => return client_search(s)
+    crm.Client c => return html"
       <input type="hidden" name="client" value="{c.id}">
       <input type="hidden" name="search" value="{s.search}">
       <div class="chosen" id="chosen">
@@ -122,7 +122,7 @@ fn client_search(s: Screen) -> Html
     </div>
     "
 
-fn client_option(c: Client, search: String) -> Html
+fn client_option(c: crm.Client, search: String) -> Html
   return html"
     <button class="option" role="option" id="client-{c.id}" name="client" value="{c.id}" tabindex="-1">
       {avatar(c)}
@@ -138,7 +138,7 @@ fn more_text(count: Int, shown: Int) -> String
     return "Jeszcze " + to_string(count - shown) + ". Pisz dalej, żeby zawęzić."
   return "To wszystkie pasujące firmy."
 
-fn avatar(c: Client) -> Html
+fn avatar(c: crm.Client) -> Html
   return html"<span class='avatar tone-{c.id % 6}' aria-hidden='true'>{initials(c.name)}</span>"
 
 // Najwyżej dwie litery. Nazwa może mieć jedno słowo albo być pusta.
@@ -149,7 +149,7 @@ fn initials(name: String) -> String
       out = out + at(chars(word), 0)
   return out
 
-fn first_clients(clients: List<Client>, count: Int) -> List<Client>
+fn first_clients(clients: List<crm.Client>, count: Int) -> List<crm.Client>
   var out = []
   for c in clients
     if len(out) < count
@@ -174,7 +174,7 @@ fn lines_editor(s: Screen) -> Html
     {lines}{no_lines(len(s.lines))}
     "
 
-fn first_products(products: List<Product>, count: Int) -> List<Product>
+fn first_products(products: List<billing.Product>, count: Int) -> List<billing.Product>
   var out = []
   for p in products
     if len(out) < count
@@ -191,12 +191,12 @@ fn no_lines(count: Int) -> Html
     return html""
   return html"<p class='empty'>Zacznij pisać nazwę. Wybrany produkt pojawi się tutaj i na podglądzie faktury.</p>"
 
-fn product_option(p: Product, search: String) -> Html
+fn product_option(p: billing.Product, search: String) -> Html
   return html"
     <button class="option" role="option" id="product-{p.id}" name="add" value="{p.id}" tabindex="-1">
       {icon(p.category)}
       <span class="name">{highlight(p.name, search)}<small>{category_name(p.category)}</small></span>
-      <span class="number">{money(p.price)}</span>
+      <span class="number">{billing.money(p.price)}</span>
     </button>
     "
 
@@ -208,34 +208,34 @@ fn line_rows(lines: List<Line>) -> List<Html>
     out = out + [html"
       <div class="line" id="line-{p.id}">
         {icon(p.category)}
-        <span class="name">{p.name}<small>{money(p.price)} / {p.unit}</small></span>
+        <span class="name">{p.name}<small>{billing.money(p.price)} / {p.unit}</small></span>
         <input type="hidden" name="lines[{i}].product" value="{p.id}">
         <span class="stepper">
           <button name="less" value="{p.id}" aria-label="Mniej">−</button>
           <input id="quantity-{p.id}" name="lines[{i}].quantity" value="{l.quantity}" inputmode="numeric" aria-label="Ilość: {p.name}" data-next="product-search" autofocus>
           <button name="more" value="{p.id}" aria-label="Więcej">+</button>
         </span>
-        <span class="number">{money(p.price * amount(l.quantity))}</span>
+        <span class="number">{billing.money(p.price * billing.amount(l.quantity))}</span>
         <button class="remove" name="remove" value="{p.id}" aria-label="Usuń: {p.name}"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
       </div>
       "]
   return out
 
-fn category_name(category: Category) -> String
+fn category_name(category: billing.Category) -> String
   match category
-    Wheels  => return "Koła"
-    Drive   => return "Napęd"
-    Brakes  => return "Hamulce"
-    Comfort => return "Wygoda"
-    Service => return "Serwis"
+    billing.Wheels  => return "Koła"
+    billing.Drive   => return "Napęd"
+    billing.Brakes  => return "Hamulce"
+    billing.Comfort => return "Wygoda"
+    billing.Service => return "Serwis"
 
-fn icon(category: Category) -> Html
+fn icon(category: billing.Category) -> Html
   match category
-    Wheels  => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='12' r='1.6'/><path d='M12 3.5v6.9M12 13.6v6.9M3.5 12h6.9M13.6 12h6.9'/></svg>"
-    Drive   => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><circle cx='7' cy='12' r='4.5'/><circle cx='18' cy='12' r='2.5'/><path d='M7.5 7.5L18 9.5M7.5 16.5L18 14.5'/></svg>"
-    Brakes  => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='12' r='4'/><path d='M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2'/></svg>"
-    Comfort => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><path d='M3.5 8c3-2.2 6 .3 9 .3s5-1.3 7.5-.3c1.2.5.6 2.7-.9 2.9-4 .5-5.6 2.6-8.1 2.6C7 13.5 2.5 10.5 3.5 8zM11 13.5V20M8 20h6'/></svg>"
-    Service => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><path d='M14.5 6.5a4.2 4.2 0 0 1 5.2-1.2l-2.6 2.6 1.9 1.9 2.1-2.1a4.2 4.2 0 0 1-5.7 4.7l-7.2 7.2a1.9 1.9 0 0 1-2.7-2.7l7.2-7.2a4.2 4.2 0 0 1 1.8-3.2z'/></svg>"
+    billing.Wheels  => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='12' r='1.6'/><path d='M12 3.5v6.9M12 13.6v6.9M3.5 12h6.9M13.6 12h6.9'/></svg>"
+    billing.Drive   => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><circle cx='7' cy='12' r='4.5'/><circle cx='18' cy='12' r='2.5'/><path d='M7.5 7.5L18 9.5M7.5 16.5L18 14.5'/></svg>"
+    billing.Brakes  => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='12' r='4'/><path d='M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2'/></svg>"
+    billing.Comfort => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><path d='M3.5 8c3-2.2 6 .3 9 .3s5-1.3 7.5-.3c1.2.5.6 2.7-.9 2.9-4 .5-5.6 2.6-8.1 2.6C7 13.5 2.5 10.5 3.5 8zM11 13.5V20M8 20h6'/></svg>"
+    billing.Service => return html"<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><path d='M14.5 6.5a4.2 4.2 0 0 1 5.2-1.2l-2.6 2.6 1.9 1.9 2.1-2.1a4.2 4.2 0 0 1-5.7 4.7l-7.2 7.2a1.9 1.9 0 0 1-2.7-2.7l7.2-7.2a4.2 4.2 0 0 1 1.8-3.2z'/></svg>"
 
 // ---------- płatność ----------
 

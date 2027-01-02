@@ -1,4 +1,4 @@
-fn page(title: String, who: Person | LoggedOut, content: Html) -> Html
+fn page(title: String, who: accounts.Person | accounts.LoggedOut, content: Html) -> Html
   return html"
     <!doctype html>
     <html lang="pl">
@@ -11,10 +11,10 @@ fn page(title: String, who: Person | LoggedOut, content: Html) -> Html
     </html>
     "
 
-fn bar(who: Person | LoggedOut) -> Html
+fn bar(who: accounts.Person | accounts.LoggedOut) -> Html
   match who
-    LoggedOut => return html""
-    Person p  => return html"
+    accounts.LoggedOut => return html""
+    accounts.Person p  => return html"
       <header class="bar">
         <strong>{p.company.name}</strong>
         <nav><a href="/">Nowa faktura</a> <a href="/invoices">Faktury</a></nav>
@@ -22,5 +22,5 @@ fn bar(who: Person | LoggedOut) -> Html
       </header>
       "
 
-fn message_page(text: String, advice: String, who: Person | LoggedOut) -> Html
+fn message_page(text: String, advice: String, who: accounts.Person | accounts.LoggedOut) -> Html
   return page(text, who, html"<main class='list'><h1>{text}</h1><p>{advice}</p></main>")

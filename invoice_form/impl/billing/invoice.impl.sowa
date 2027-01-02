@@ -1,5 +1,5 @@
 fn invoice_data(screen: Screen) -> InvoiceData | Missing
-  buyer = screen.client as Client or return MissingBuyer
+  buyer = screen.client as crm.Client or return MissingBuyer
   if len(screen.lines) == 0
     return MissingItems
   for item in items(screen.lines)

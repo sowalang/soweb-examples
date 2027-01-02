@@ -1,7 +1,7 @@
-fn not_found(person: Person) -> Response
+fn not_found(person: accounts.Person) -> Response
   return NotFound(body: message_page("Nie ma takiej strony.", "", person))
 
-fn broken(e: StoreError, request: Request, who: Person | LoggedOut, terminal: Terminal) -> Response
+fn broken(e: StoreError, request: Request, who: accounts.Person | accounts.LoggedOut, terminal: Terminal) -> Response
   terminal.write_error(reason(e) + "\n")
   match e
     TcpError => return Unavailable(body: message_page("Baza danych nie odpowiada.", advice(request), who))
