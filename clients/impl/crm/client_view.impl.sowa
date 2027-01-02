@@ -1,0 +1,81 @@
+fn list_page(clients: List<crm.Client>, search: String, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Klienci", who, list_content(clients, search, accounts.person.can_edit(who)))
+
+fn form_page(target: FormTarget, form: crm.client.ClientForm, errors: List<crm.client.FieldError>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page(form_title(target), who, form_content(target, form, errors, accounts.person.can_edit(who)))
+
+fn form_title(target: FormTarget) -> String
+  if target == NewClient
+    return "Nowy klient"
+  return "Klient"
+
+fn list_content(clients: List<crm.Client>, search: String, editor: Bool) -> Html
+  rows = clients.map(c => html"
+    <tr>
+      <td><a href="/clients/{c.id}">{c.name}</a></td>
+      <td>{c.nip}</td>
+      <td>{c.email}</td>
+    </tr>
+    ")
+  add = add_link(editor)
+  return html"
+    <form class="search" action="/">
+      <input type="search" name="q" value="{search}" aria-label="Szukaj" placeholder="Nazwa albo NIP">
+      <button>Szukaj</button>
+      {add}
+    </form>
+    <table>
+      <thead><tr><th>Nazwa</th><th>NIP</th><th>E-mail</th></tr></thead>
+      <tbody>{rows}</tbody>
+    </table>
+    <p class="note">{list_note(len(clients), search)}</p>
+    "
+
+fn add_link(editor: Bool) -> Html
+  if not editor
+    return html""
+  return html"<a class='button' href='/clients/new'>Dodaj klienta</a>"
+
+fn list_note(count: Int, search: String) -> String
+  if count == 100
+    return "Widać pierwszych 100 klientów. Resztę znajdziesz wyszukiwarką."
+  if count > 0
+    return "Liczba klientów: " + to_string(count)
+  if search == ""
+    return "Nie ma jeszcze żadnego klienta."
+  return "Nikt nie pasuje do wyszukiwania."
+
+fn form_content(target: FormTarget, form: crm.client.ClientForm, errors: List<crm.client.FieldError>, editor: Bool) -> Html
+  if not editor
+    return html"
+      <table>
+        <tbody>
+          <tr><th>Nazwa</th><td>{form.name}</td></tr>
+          <tr><th>NIP</th><td>{form.nip}</td></tr>
+          <tr><th>E-mail</th><td>{form.email}</td></tr>
+        </tbody>
+      </table>
+      {back_link()}
+      "
+  fields = html"
+    {field("name", "Nazwa", form.name, errors.filter(e => e == crm.client.BadName))}
+    {field("nip", "NIP", form.nip, errors.filter(e => e == crm.client.BadNip || e == crm.client.NipTaken))}
+    {field("email", "E-mail", form.email, errors.filter(e => e == crm.client.BadEmail))}
+    <p><button>Zapisz</button></p>
+    "
+  match target
+    NewClient => return html"
+      <form method="post" action="/clients">{fields}</form>
+      {back_link()}
+      "
+    OldClient c => return html"
+      <form method="post" action="/clients/{c.id}">{fields}</form>
+      <form method="post" action="/clients/{c.id}/delete"><button class="danger">Usuń klienta</button></form>
+      {back_link()}
+      "
+
+fn field(name: String, label: String, value: String, errors: List<crm.client.FieldError>) -> Html
+  messages = errors.map(e => html"<strong>{crm.client.error_message(e)}</strong>")
+  return html"
+    <label>{label} <input name="{name}" value="{value}">{messages}</label>
+    "

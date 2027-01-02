@@ -1,0 +1,13 @@
+test AI podaje klucz w nagłówku Authorization
+  find_owner("Bearer " + ola_key(), db) == ola()
+  find_owner(NoField, db) == accounts.login.LoggedOut
+  find_owner(ola_key(), db) == accounts.login.LoggedOut
+  find_owner("Basic " + ola_key(), db) == accounts.login.LoggedOut
+  find_owner("Bearer ", db) == accounts.login.LoggedOut
+  find_owner("Bearer " + ola_key() + "a", db) == accounts.login.LoggedOut
+
+test Klucz dla AI można zrobić i usunąć
+  save(1, random.token(), db) == AiKeySaved
+  save(1, old_key(), db) is postgres.QueryFailed
+  delete(1, db) == AiKeyDeleted
+  delete(3, db) is postgres.QueryFailed

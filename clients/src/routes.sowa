@@ -1,0 +1,9 @@
+desc Adresy aplikacji. Każdy prowadzi do funkcji z pliku, który kończy się na `_controller`.
+
+fn handle_all(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+  desc Logowanie, wylogowanie i klucz dla AI. Resztę żądań oddaje do {handle}, które nie dostaje `random`.
+
+fn handle(request: Request, db: Tcp, terminal: Terminal) -> Response
+  desc
+    Obsługuje jedno żądanie. Bez logowania odsyła do `/login`, a AI bez klucza dostaje 401. Zmienić coś
+    może tylko `Editor`. Powód błędu bazy trafia tylko do terminala, a nie na stronę.

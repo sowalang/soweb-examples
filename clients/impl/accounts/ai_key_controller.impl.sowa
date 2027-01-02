@@ -1,0 +1,24 @@
+fn get_ai_key(request: Request, db: Tcp, terminal: Terminal) -> Response
+  match accounts.login_store.find_person(request.cookies.session, db)
+    accounts.Person p        => return Ok(body: accounts.ai_key_view.ai_key_page(p))
+    accounts.login.LoggedOut => return to_login(request)
+    StoreError e             => return broken(e, accounts.login.LoggedOut, terminal)
+
+fn post_ai_key(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+  match accounts.login_store.find_person(request.cookies.session, db)
+    accounts.Person p =>
+      key = random.token()
+      match accounts.ai_key_store.save(p.id, key, db)
+        accounts.ai_key_store.AiKeySaved => return Ok(body: accounts.ai_key_view.new_key_page(key, p))
+        StoreError e => return broken(e, p, terminal)
+    accounts.login.LoggedOut => return to_login(request)
+    StoreError e             => return broken(e, accounts.login.LoggedOut, terminal)
+
+fn post_ai_key_delete(request: Request, db: Tcp, terminal: Terminal) -> Response
+  match accounts.login_store.find_person(request.cookies.session, db)
+    accounts.Person p =>
+      match accounts.ai_key_store.delete(p.id, db)
+        accounts.ai_key_store.AiKeyDeleted => return Redirect(to: "/ai-key", cookies: request.cookies)
+        StoreError e => return broken(e, p, terminal)
+    accounts.login.LoggedOut => return to_login(request)
+    StoreError e             => return broken(e, accounts.login.LoggedOut, terminal)

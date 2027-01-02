@@ -133,20 +133,20 @@ fn ewa_key() -> String
 fn old_key() -> String
   return "cccccccccccccccccccccccccccccccc"
 
-fn jan() -> Person
-  return Person(id: 1, email: "jan@firma.pl", role: Editor)
+fn jan() -> accounts.Person
+  return accounts.Person(id: 1, email: "jan@firma.pl", role: accounts.person.Editor)
 
-fn ola() -> Person
-  return Person(id: 2, email: "ola@firma.pl", role: Viewer)
+fn ola() -> accounts.Person
+  return accounts.Person(id: 2, email: "ola@firma.pl", role: accounts.person.Viewer)
 
 fn cookies(key: String | NoField) -> Cookies
   return Cookies(session: key)
 
 // To samo żądanie od innej osoby: z jej ciasteczkiem i kluczem AI. `NoField` to ktoś bez logowania.
-fn sent_by(req: Request, key: String | NoField) -> Request
+fn sent_by(request: Request, key: String | NoField) -> Request
   match key
-    NoField  => return req with cookies: cookies(NoField), headers: (req.headers with authorization: NoField)
-    String k => return req with cookies: cookies(k), headers: (req.headers with authorization: "Bearer " + k)
+    NoField  => return request with cookies: cookies(NoField), headers: (request.headers with authorization: NoField)
+    String k => return request with cookies: cookies(k), headers: (request.headers with authorization: "Bearer " + k)
 
 // Żądania niżej wysyła Jan.
 fn get_page(path: String, query: String) -> Request
@@ -158,7 +158,7 @@ fn send_form(path: String, body: String) -> Request
 fn no_headers() -> Headers
   return Headers(authorization: "Bearer " + jan_key(), origin: NoField, mcp_protocol_version: NoField, mcp_method: NoField, mcp_name: NoField)
 
-fn page(response: Response) -> String
+fn text(response: Response) -> String
   match response
     Ok r => return page_text(r.body)
     BadRequest r => return page_text(r.body)
@@ -178,12 +178,12 @@ fn page_text(body: Page) -> String
 // Nagłówki powtarzają to, co jest w treści.
 fn ask(method: String, fields: String) -> Request
   meta = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}"
-  req = send_form("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{" + fields + meta + "}}")
-  return req with headers: (req.headers with mcp_protocol_version: "2026-07-28", mcp_method: method)
+  request = send_form("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"" + method + "\",\"params\":{" + fields + meta + "}}")
+  return request with headers: (request.headers with mcp_protocol_version: "2026-07-28", mcp_method: method)
 
 fn use_tool(name: String, arguments: String) -> Request
-  req = ask("tools/call", "\"name\":\"" + name + "\",\"arguments\":" + arguments + ",")
-  return req with headers: (req.headers with mcp_name: name)
+  request = ask("tools/call", "\"name\":\"" + name + "\",\"arguments\":" + arguments + ",")
+  return request with headers: (request.headers with mcp_name: name)
 
 // Akcje zapisane w tabeli proposals.
 fn add_sowa() -> String

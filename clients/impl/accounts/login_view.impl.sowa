@@ -1,0 +1,18 @@
+fn login_page(email: String, refusals: List<accounts.login.LoginRefusal>) -> Html
+  return page("Logowanie", accounts.login.LoggedOut, login_content(email, refusals))
+
+fn login_content(email: String, refusals: List<accounts.login.LoginRefusal>) -> Html
+  messages = refusals.map(r => html"<p class='error'>{refusal_message(r)}</p>")
+  return html"
+    {messages}
+    <form method="post" action="/login">
+      <label>E-mail <input type="email" name="email" value="{email}" autocomplete="username" required></label>
+      <label>Hasło <input type="password" name="password" autocomplete="current-password" required></label>
+      <p><button>Zaloguj</button></p>
+    </form>
+    "
+
+fn refusal_message(refusal: accounts.login.LoginRefusal) -> String
+  match refusal
+    accounts.login.WrongLogin    => return "Zły adres albo hasło."
+    accounts.login.TooManyLogins => return "Za dużo prób. Spróbuj ponownie za 15 minut."

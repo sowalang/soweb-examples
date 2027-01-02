@@ -1,0 +1,7 @@
+desc Co robią adresy logowania. Same adresy są w {handle_all}.
+
+fn get_login() -> Response
+
+fn post_login(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+
+fn post_logout(request: Request, db: Tcp, terminal: Terminal) -> Response

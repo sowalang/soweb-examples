@@ -1,0 +1,19 @@
+desc Kto używa aplikacji i co mu wolno.
+
+type PersonId = Int(value > 0)
+
+type Role = Viewer | Editor
+  desc `Viewer` tylko ogląda, a jego AI może proponować zmiany. `Editor` zmienia dane i zatwierdza propozycje.
+
+type Person
+  id: PersonId
+  email: Email
+  role: Role
+
+type Approver = Person(value.role == Editor)
+  desc Zatwierdzić propozycję może ten, kto sam mógłby zrobić tę zmianę.
+
+type PersonMissing = NoPerson
+
+fn can_edit(who: Person | accounts.login.LoggedOut) -> Bool
+  desc Czy pokazać przyciski, które coś zmieniają.

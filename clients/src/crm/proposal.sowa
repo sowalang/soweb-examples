@@ -1,0 +1,19 @@
+desc Akcja zaproponowana przez AI. Czeka w bazie, aż zatwierdzi ją człowiek.
+
+type ProposalId = Int(value > 0)
+
+type Proposal
+  desc `proposed_by` to adres osoby, w której imieniu działało AI.
+  id: ProposalId
+  action: crm.client.Action
+  proposed_by: String
+
+type Approval
+  desc Zatwierdzona propozycja. `approved_at` to czas w Polsce.
+  id: ProposalId
+  action: crm.client.Action
+  proposed_by: String
+  approved_by: String
+  approved_at: DateTime
+
+type ProposalError = NoProposal

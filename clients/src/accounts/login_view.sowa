@@ -1,0 +1,4 @@
+desc Strona logowania.
+
+fn login_page(email: String, refusals: List<accounts.login.LoginRefusal>) -> Html
+  property not contains(to_string(login_page(email, refusals)), "<script")

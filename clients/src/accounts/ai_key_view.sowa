@@ -1,0 +1,7 @@
+desc Strony z kluczem dla AI.
+
+fn ai_key_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(ai_key_page(who)), "<script")
+
+fn new_key_page(key: String, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(new_key_page(key, who)), "<script")

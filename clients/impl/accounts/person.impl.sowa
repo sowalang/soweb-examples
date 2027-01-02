@@ -1,0 +1,4 @@
+fn can_edit(who: Person | accounts.login.LoggedOut) -> Bool
+  match who
+    Person p                 => return p.role == Editor
+    accounts.login.LoggedOut => return false

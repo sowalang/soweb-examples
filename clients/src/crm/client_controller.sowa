@@ -1,0 +1,16 @@
+desc Co robią adresy klientów. Same adresy są w {handle}.
+
+fn get_clients(request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+
+fn get_new_client(person: accounts.Person) -> Response
+  desc Pusty formularz, tylko dla roli `Editor`.
+
+fn get_client(id: String, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+
+fn post_clients(request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  desc Dodaje klienta i wraca na listę. Błędny formularz wraca z komunikatami.
+
+fn post_client(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  desc Zmienia klienta, a poza tym działa jak {post_clients}.
+
+fn post_client_delete(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response

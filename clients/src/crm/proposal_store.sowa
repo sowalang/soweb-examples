@@ -1,0 +1,20 @@
+desc Propozycje w bazie.
+
+fn save(action: crm.client.Action, by: accounts.Person, db: Tcp) -> crm.Proposal | crm.client.NoClient | StoreError
+  desc Zapisuje akcję, ale jej nie wykonuje. `NoClient`: nie ma klienta, którego akcja dotyczy.
+
+fn find_waiting(db: Tcp) -> List<crm.Proposal>(len(value) <= 100) | StoreError
+  desc Propozycje od najstarszej.
+
+fn find(id: crm.proposal.ProposalId, db: Tcp) -> crm.Proposal | crm.proposal.NoProposal | StoreError
+
+fn approve(id: crm.proposal.ProposalId, by: accounts.person.Approver, db: Tcp) -> crm.Client | crm.proposal.NoProposal | crm.client.NoClient | crm.client.NipTaken | StoreError
+  desc
+    Wykonuje akcję przez {crm.client_store.perform} i zapisuje, kto ją zatwierdził i kiedy. Gdy akcja
+    się nie uda, propozycja dalej czeka.
+
+fn find_approved(db: Tcp) -> List<crm.proposal.Approval>(len(value) <= 100) | StoreError
+  desc Ostatnio zatwierdzone propozycje, od najnowszej.
+
+fn reject(id: crm.proposal.ProposalId, db: Tcp) -> crm.Proposal | crm.proposal.NoProposal | StoreError
+  desc Usuwa propozycję bez wykonania akcji.

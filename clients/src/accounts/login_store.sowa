@@ -1,0 +1,10 @@
+desc Logowanie i sesje w bazie. Hasło sprawdza Sowa, a tabele i limity ustala ta aplikacja.
+
+fn log_in(form: accounts.login.LoginForm, token: String, db: Tcp) -> accounts.login.Session | accounts.login.WrongLogin | accounts.login.TooManyLogins | StoreError
+  desc Sprawdza hasło i zaczyna sesję. `token` to `random.token()` i zostaje kluczem sesji.
+
+fn log_out(session: String | NoField, db: Tcp) -> accounts.login.LoggedOut | StoreError
+  desc Kończy jedną sesję. Inne przeglądarki tej osoby zostają zalogowane.
+
+fn find_person(session: String | NoField, db: Tcp) -> accounts.Person | accounts.login.LoggedOut | StoreError
+  desc Kto wysłał żądanie z tym ciasteczkiem.

@@ -1,0 +1,8 @@
+desc Co robią adresy klucza dla AI. Same adresy są w {handle_all}.
+
+fn get_ai_key(request: Request, db: Tcp, terminal: Terminal) -> Response
+
+fn post_ai_key(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+  desc Robi nowy klucz i pokazuje go jedyny raz.
+
+fn post_ai_key_delete(request: Request, db: Tcp, terminal: Terminal) -> Response

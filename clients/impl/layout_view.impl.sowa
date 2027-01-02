@@ -1,0 +1,48 @@
+fn page(title: String, who: accounts.Person | accounts.login.LoggedOut, content: Html) -> Html
+  return html"
+    <!doctype html>
+    <html lang="pl">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title}</title>
+    <link rel="stylesheet" href="/style.css">
+    {menu(who)}
+    <main>
+      <h1>{title}</h1>
+      {content}
+    </main>
+    </html>
+    "
+
+fn back_link() -> Html
+  return html"
+    <p><a href="/">Wróć do listy klientów</a></p>
+    "
+
+fn only_editor_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Możesz tylko oglądać", who, html"<p>Dane zmienia i propozycje zatwierdza osoba z rolą Editor.</p>{back_link()}")
+
+fn missing_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Nie ma takiej strony", who, back_link())
+
+fn broken_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Coś się zepsuło", who, html"<p>Nie udało się połączyć z bazą albo odczytać danych. Spróbuj ponownie za chwilę.</p>")
+
+fn menu(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  match who
+    accounts.login.LoggedOut => return html""
+    accounts.Person p => return html"
+      <nav>
+        <a href="/">Klienci</a>
+        <a href="/proposals">Propozycje od AI</a>
+        <a href="/approvals">Zatwierdzone</a>
+        <a href="/ai-key">Klucz dla AI</a>
+        <span>{p.email}{role_note(p.role)}</span>
+        <form method="post" action="/logout"><button>Wyloguj</button></form>
+      </nav>
+      "
+
+fn role_note(role: accounts.person.Role) -> String
+  match role
+    accounts.person.Viewer => return " (tylko oglądanie)"
+    accounts.person.Editor => return ""

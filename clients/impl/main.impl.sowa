@@ -1,0 +1,28 @@
+fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
+  match create_tables(db)
+    TablesReady  => run(read_command(terminal.args()), db, web, random, terminal)
+    StoreError e => stop(reason(e), terminal)
+
+fn run(command: Command, db: Tcp, web: Server, random: Random, terminal: Terminal)
+  match command
+    StartServer     => web.serve(request => handle_all(request, db, random, terminal))
+    SaveAccount a   => save_account(a.email, a.role, db, random, terminal)
+    DeleteAccount a => delete_account(a.email, db, terminal)
+    UnknownCommand  => stop("Użycie: sowa run clients -- user ADRES Viewer|Editor, albo: delete-user ADRES", terminal)
+
+// Hasło losuje program, więc nie zostaje w historii terminala i zawsze jest długie.
+fn save_account(email: Email, role: accounts.person.Role, db: Tcp, random: Random, terminal: Terminal)
+  password = random.token()
+  match accounts.person_store.save(email, role, password, random.token(), db)
+    accounts.Person p => terminal.write(p.email + " ma rolę " + to_string(p.role) + " i nowe hasło:\n" + password + "\nDrugi raz go nie zobaczysz.\n")
+    StoreError e      => stop(reason(e), terminal)
+
+fn delete_account(email: String, db: Tcp, terminal: Terminal)
+  match accounts.person_store.delete(email, db)
+    accounts.Person p        => terminal.write("Usunięto konto " + p.email + ".\n")
+    accounts.person.NoPerson => stop("Nie ma konta " + email + ".", terminal)
+    StoreError e             => stop(reason(e), terminal)
+
+fn stop(text: String, terminal: Terminal)
+  terminal.write_error(text + "\n")
+  terminal.exit(1)

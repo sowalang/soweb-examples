@@ -1,0 +1,4 @@
+desc Co robi adres dla AI, `/mcp`.
+
+fn post_mcp(request: Request, db: Tcp, terminal: Terminal) -> Response
+  desc Szuka od razu, a każdą zmianę zapisuje tylko jako propozycję. Bez klucza ze strony `/ai-key` odpowiada 401.

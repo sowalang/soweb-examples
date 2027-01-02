@@ -1,0 +1,4 @@
+test Klucz dla AI widać tylko raz, zaraz po zrobieniu
+  contains(text(handle_all(get_page("/ai-key", ""), db, random, terminal)), jan_key()) == false
+  contains(text(handle_all(send_form("/ai-key", ""), db, random, terminal)), "Authorization: Bearer " + jan_key()) == true
+  handle_all(send_form("/ai-key/delete", ""), db, random, terminal) == Redirect(to: "/ai-key", cookies: cookies(jan_key()))

@@ -1,0 +1,15 @@
+desc To, co mają wszystkie strony, i strony z samym komunikatem.
+
+fn page(title: String, who: accounts.Person | accounts.login.LoggedOut, content: Html) -> Html
+  desc Cała strona. U góry jest menu, adres zalogowanej osoby i przycisk „Wyloguj”.
+
+fn back_link() -> Html
+
+fn only_editor_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(only_editor_page(who)), "<script")
+
+fn missing_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(missing_page(who)), "<script")
+
+fn broken_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(broken_page(who)), "<script")

@@ -1,0 +1,4 @@
+fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
+  desc
+    Tworzy tabele i uruchamia serwer. Po `--` można założyć albo usunąć konto, zob. {read_command}.
+    Gdy baza nie odpowiada, kończy się z błędem.

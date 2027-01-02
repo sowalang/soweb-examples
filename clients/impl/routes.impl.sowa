@@ -1,0 +1,45 @@
+fn handle_all(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+  match request.method, segments(request.path)
+    Get,  ["login"]            => return accounts.login_controller.get_login()
+    Post, ["login"]            => return accounts.login_controller.post_login(request, db, random, terminal)
+    Post, ["logout"]           => return accounts.login_controller.post_logout(request, db, terminal)
+    Get,  ["ai-key"]           => return accounts.ai_key_controller.get_ai_key(request, db, terminal)
+    Post, ["ai-key"]           => return accounts.ai_key_controller.post_ai_key(request, db, random, terminal)
+    Post, ["ai-key", "delete"] => return accounts.ai_key_controller.post_ai_key_delete(request, db, terminal)
+    _ => return handle(request, db, terminal)
+
+fn handle(request: Request, db: Tcp, terminal: Terminal) -> Response
+  if segments(request.path) == ["mcp"]
+    if request.method == Post
+      return crm.mcp_controller.post_mcp(request, db, terminal)
+    return MethodNotAllowed(allow: [Post])
+  match accounts.login_store.find_person(request.cookies.session, db)
+    accounts.Person p        => return handle_person(request, p, db, terminal)
+    accounts.login.LoggedOut => return to_login(request)
+    StoreError e             => return broken(e, accounts.login.LoggedOut, terminal)
+
+// Wszystko poza `Get` zmienia dane, więc nowa akcja też od razu wymaga roli `Editor`.
+fn handle_person(request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  if request.method == Get
+    return handle_get(request, person, db, terminal)
+  editor = person as accounts.person.Approver or return only_editor(person)
+  return handle_change(request, editor, db, terminal)
+
+fn handle_get(request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  match segments(request.path)
+    []                 => return crm.client_controller.get_clients(request, person, db, terminal)
+    ["clients", "new"] => return crm.client_controller.get_new_client(person)
+    ["clients", id]    => return crm.client_controller.get_client(id, person, db, terminal)
+    ["proposals"]      => return crm.proposal_controller.get_proposals(person, db, terminal)
+    ["proposals", id]  => return crm.proposal_controller.get_proposal(id, person, db, terminal)
+    ["approvals"]      => return crm.proposal_controller.get_approvals(person, db, terminal)
+    _ => return not_found(person)
+
+fn handle_change(request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  match request.method, segments(request.path)
+    Post, ["clients"]                  => return crm.client_controller.post_clients(request, editor, db, terminal)
+    Post, ["clients", id]              => return crm.client_controller.post_client(id, request, editor, db, terminal)
+    Post, ["clients", id, "delete"]    => return crm.client_controller.post_client_delete(id, request, editor, db, terminal)
+    Post, ["proposals", id, "approve"] => return crm.proposal_controller.post_approve(id, request, editor, db, terminal)
+    Post, ["proposals", id, "reject"]  => return crm.proposal_controller.post_reject(id, request, editor, db, terminal)
+    _ => return not_found(editor)

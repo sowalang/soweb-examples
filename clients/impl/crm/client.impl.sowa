@@ -1,0 +1,21 @@
+fn read(form: ClientForm) -> ClientData | WrongFields
+  name = trim(form.name)
+  nip = remove(remove(form.nip, "-"), " ")
+  email = trim(form.email)
+  var errors = []
+  if not (name is ClientName)
+    errors = errors + [BadName]
+  if not (nip is Nip)
+    errors = errors + [BadNip]
+  if not (email is Email)
+    errors = errors + [BadEmail]
+  if len(errors) > 0
+    return WrongFields(errors: errors)
+  return ClientData(name: name, nip: nip, email: email)
+
+fn error_message(error: FieldError) -> String
+  match error
+    BadName  => return "Podaj nazwę, najwyżej 200 znaków."
+    BadNip   => return "To nie jest poprawny NIP."
+    BadEmail => return "To nie jest poprawny adres e-mail."
+    NipTaken => return "Klient z tym NIP-em już jest na liście."

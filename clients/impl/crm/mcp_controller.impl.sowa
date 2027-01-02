@@ -1,0 +1,42 @@
+fn post_mcp(request: Request, db: Tcp, terminal: Terminal) -> Response
+  match accounts.ai_key_store.find_owner(request.headers.authorization, db)
+    accounts.Person p        => return answer(request, p, db, terminal)
+    accounts.login.LoggedOut => return Unauthorized(body: "Podaj klucz ze strony /ai-key w nagłówku Authorization: Bearer KLUCZ.")
+    StoreError e             => return broken(e, accounts.login.LoggedOut, terminal)
+
+fn answer(request: Request, owner: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  h = request.headers
+  headers = soweb.McpHeaders(origin: h.origin, mcp_protocol_version: h.mcp_protocol_version, mcp_method: h.mcp_method, mcp_name: h.mcp_name)
+  match soweb.read_mcp_post(request.body, headers, crm.mcp.server())
+    soweb.McpReply r  => return Ok(body: r)
+    soweb.FromWebPage => return Forbidden(body: "Ten adres jest dla programów AI, a nie dla stron.")
+    soweb.McpError e =>
+      if soweb.unknown_method(e)
+        return NotFound(body: e)
+      return BadRequest(body: e)
+    soweb.ToolCall call =>
+      match crm.mcp.read_tool(call.tool, call.arguments)
+        crm.mcp.SearchClients s  => return search_clients(call, s.search, db, terminal)
+        crm.mcp.ProposeAction p  => return propose(call, p.action, owner, db, terminal)
+        crm.mcp.WrongArguments w => return refused(call, w.message)
+
+fn search_clients(call: soweb.ToolCall, search: String, db: Tcp, terminal: Terminal) -> Response
+  match crm.client_store.find_all(search, db)
+    List clients => return Ok(body: soweb.tool_result(call, to_json(clients), crm.mcp.server()))
+    StoreError e => return failed(call, e, terminal)
+
+fn propose(call: soweb.ToolCall, action: crm.client.Action, owner: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  match crm.proposal_store.save(action, owner, db)
+    crm.Proposal p      => return Ok(body: soweb.tool_result(call, "Zapisano propozycję nr " + to_string(p.id) + ". Nic się jeszcze nie zmieniło: człowiek musi ją zatwierdzić na stronie /proposals/" + to_string(p.id) + ".", crm.mcp.server()))
+    crm.client.NoClient => return refused(call, "Nie ma klienta o tym numerze. Znajdź numer przez find_clients.")
+    StoreError e        => return failed(call, e, terminal)
+
+fn refused(call: soweb.ToolCall, text: String) -> Response
+  return Ok(body: soweb.tool_refusal(call, text, crm.mcp.server()))
+
+fn failed(call: soweb.ToolCall, e: StoreError, terminal: Terminal) -> Response
+  terminal.write_error(reason(e) + "\n")
+  error = soweb.tool_failure(call, "Baza danych nie działa. Spróbuj później.")
+  match e
+    TcpError => return Unavailable(body: error)
+    _ => return InternalServerError(body: error)
