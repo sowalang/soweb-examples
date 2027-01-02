@@ -1,8 +1,5 @@
 desc Żądanie, odpowiedź i strony błędów, wspólne dla wszystkich adresów.
 
-type LocalPath = String(starts_with(value, "/") && not starts_with(value, "//") && not starts_with(value, "/\\"))
-  desc Adres w tej aplikacji. `//inna.pl` i `/\inna.pl` przeglądarka otworzyłaby jako inną stronę.
-
 type Cookies
   desc `session` to klucz zalogowanej osoby.
   session: String | NoField
@@ -14,7 +11,7 @@ type Request
   body: String
   cookies: Cookies
 
-type Response = Ok(body: Html | File) | Redirect(to: LocalPath, cookies: Cookies) | Unauthorized(body: Html) | NotFound(body: Html)
+type Response = Ok(body: Html | File) | Redirect(to: soweb.LocalPath, cookies: Cookies) | Unauthorized(body: Html) | NotFound(body: Html)
   | InternalServerError(body: Html) | Unavailable(body: Html)
 
 fn not_found(person: accounts.Person) -> Response

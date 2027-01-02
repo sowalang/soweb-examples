@@ -2,6 +2,6 @@ desc Strona logowania.
 
 type LoginNote = accounts.login.LoginRefusal | FirstTry
 
-fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
+fn login_page(email: String, next: soweb.LocalPath, note: LoginNote) -> Html
   desc Formularz logowania. Po zalogowaniu otwiera się `next`.
   property not contains(to_string(login_page(email, next, note)), "<script")

@@ -32,6 +32,11 @@ test Po zalogowaniu nie da się trafić na obcą stronę
   page = text(handle(by(ask("//inna.pl", ""), NoField), catalog(), db, random, terminal))
   contains(page, "name=\"next\" value=\"/\"") == true
 
+test Przeglądarka pomija tabulator i nowy wiersz, więc adres z nimi też jest obcy
+  for next in ["%2F%09%2Finna.pl", "%2F%0A%2Finna.pl", "%2F%0D%2Finna.pl"]
+    page = text(handle(login_form("email=jan&password=x&next=" + next), catalog(), db, random, terminal))
+    contains(page, "name=\"next\" value=\"/\"") == true
+
 test Dobre hasło z obcym adresem otwiera stronę główną
   text(handle(login_form("email=jan%40firma.pl&password=correct+horse+battery&next=%2F%2Finna.pl"), catalog(), db, random, terminal)) == "303 /"
 
