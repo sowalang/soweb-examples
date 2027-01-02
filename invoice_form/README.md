@@ -6,13 +6,13 @@ Mały, cały moduł na [soweb](https://github.com/sowalang/soweb#ekran-w-przegl�
 
 ## Uruchomienie
 
-Potrzebny jest PostgreSQL i Sowa nowsza niż 0.3.2, z [nazwą pliku w nazwie](https://github.com/sowalang/sowa/pull/178). W katalogu głównym repozytorium:
+Potrzebny jest PostgreSQL i [Sowa 0.3.3](https://github.com/sowalang/sowa/releases/tag/v0.3.3). W katalogu głównym repozytorium:
 
 ```sh
 createdb invoice_form
 export INVOICE_FORM_DB_LOGIN="jan:hasło"
 sowa build --target js --only change,show invoice_form
-cp invoice_form/.sowa/app.js invoice_form/.sowa/libs/soweb-0.3.0/impl/browser/soweb.js invoice_form/impl/public/
+cp invoice_form/.sowa/app.js invoice_form/.sowa/libs/soweb-0.4.2/impl/browser/soweb.js invoice_form/impl/public/
 sowa build --native invoice_form
 invoice_form/.sowa/app company 000-00-00-017 "Rowerownia Pod Dębem" "Rowerowa 7, Toruń"
 invoice_form/.sowa/app user ty@webid.pl 000-00-00-017

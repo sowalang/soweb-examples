@@ -1,7 +1,6 @@
 desc Żądanie, odpowiedź i strony błędów, wspólne dla wszystkich adresów.
 
-type LocalPath = String(starts_with(value, "/") && not starts_with(value, "//") && not starts_with(value, "/\\"))
-  desc Adres w tej aplikacji. `//inna.pl` i `/\inna.pl` przeglądarka otworzyłaby jako inną stronę.
+type LocalPath = soweb.LocalPath
 
 type Cookies
   desc `session` to klucz zalogowanej osoby.
