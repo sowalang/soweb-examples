@@ -3,7 +3,7 @@ fn ask_login(request: Request) -> Response
 
 fn post_login(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
   form = request.body as accounts.login.LoginForm or accounts.login.LoginForm(email: "", password: "", next: "/")
-  next = form.next as soweb.LocalPath or "/"
+  next = form.next as LocalPath or "/"
   match accounts.login_store.log_in(form, random.token(), db)
     accounts.login.Session s     => return Redirect(to: next, cookies: request.cookies with session: s.key)
     accounts.login.WrongLogin    => return show_login(form.email, next, accounts.login.WrongLogin)
@@ -15,15 +15,15 @@ fn post_logout(request: Request, person: accounts.Person, db: Tcp, terminal: Ter
     accounts.login.LoggedOut    => return Redirect(to: "/", cookies: request.cookies with session: NoField)
     StoreError e => return broken(e, request, person, terminal)
 
-fn show_login(email: String, next: soweb.LocalPath, note: accounts.login_view.LoginNote) -> Response
+fn show_login(email: String, next: LocalPath, note: accounts.login_view.LoginNote) -> Response
   return Unauthorized(body: page("Zaloguj się", accounts.login.LoggedOut, accounts.login_view.login_page(email, next, note)))
 
 // Wypełniona faktura nie ginie, gdy sesja wygaśnie przed „Wystaw fakturę”: jej pola wracają do formularza.
-fn asked_page(request: Request) -> soweb.LocalPath
+fn asked_page(request: Request) -> LocalPath
   match request.method, segments(request.path)
     Post, ["issue"] => return "/?" + request.body
     Get, _ =>
       if request.query == ""
-        return request.path as soweb.LocalPath or "/"
-      return request.path + "?" + request.query as soweb.LocalPath or "/"
+        return request.path as LocalPath or "/"
+      return request.path + "?" + request.query as LocalPath or "/"
     _ => return "/"

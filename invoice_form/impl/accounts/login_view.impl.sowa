@@ -1,4 +1,4 @@
-fn login_page(email: String, next: soweb.LocalPath, note: LoginNote) -> Html
+fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
   return html"
     <main class="login">
       <h1>Zaloguj się</h1>
