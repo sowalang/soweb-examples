@@ -23,9 +23,9 @@ test Zatwierdzenie zapisuje, kto to zrobił
 
 test Zatwierdzona propozycja mówi, kto ją zaproponował, kto zatwierdził i kiedy
   html = text(handle(sent_by(get_page("/approvals", ""), ola_key()), db, terminal))
-  contains(html, "<td>Zmienić klienta nr 1: Sowa</td><td>ola@firma.pl</td><td>jan@firma.pl</td><td>2026-09-27 10:05:07</td>") == true
+  contains(html, "<td>Zmienić klienta nr 1: Sowa</td><td>ola@webid.pl</td><td>jan@webid.pl</td><td>2026-09-27 10:05:07</td>") == true
   contains(to_string(crm.proposal_view.approvals_page([], jan())), "Nikt jeszcze niczego nie zatwierdził.") == true
-  contains(text(handle(get_page("/proposals/2", ""), db, terminal)), "w imieniu: ola@firma.pl") == true
+  contains(text(handle(get_page("/proposals/2", ""), db, terminal)), "w imieniu: ola@webid.pl") == true
 
 test Zajęty NIP zatrzymuje zatwierdzenie i zostawia propozycję
   r = handle(send_form("/proposals/5/approve", ""), db, terminal)

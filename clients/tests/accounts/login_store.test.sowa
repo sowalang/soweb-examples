@@ -1,24 +1,24 @@
 test Wielkość liter i spacje w adresie nie mają znaczenia
-  log_in(accounts.login.LoginForm(email: " Jan@Firma.PL ", password: "correct horse battery"), random.token(), db) == accounts.login.Session(key: jan_key(), person: jan())
+  log_in(accounts.login.LoginForm(email: " Jan@Webid.PL ", password: "correct horse battery"), random.token(), db) == accounts.login.Session(key: jan_key(), person: jan())
 
 test Złe hasło i brak konta wyglądają tak samo
-  log_in(accounts.login.LoginForm(email: "jan@firma.pl", password: "correct horse"), random.token(), db) == accounts.login.WrongLogin
-  log_in(accounts.login.LoginForm(email: "nikt@firma.pl", password: "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
-  log_in(accounts.login.LoginForm(email: "nikt@firma.pl", password: ""), random.token(), db) == accounts.login.WrongLogin
+  log_in(accounts.login.LoginForm(email: "jan@webid.pl", password: "correct horse"), random.token(), db) == accounts.login.WrongLogin
+  log_in(accounts.login.LoginForm(email: "nikt@webid.pl", password: "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
+  log_in(accounts.login.LoginForm(email: "nikt@webid.pl", password: ""), random.token(), db) == accounts.login.WrongLogin
 
 test Dziesiąta próba jeszcze działa, a przy jedenastej nie pomaga nawet dobre hasło
-  log_in(accounts.login.LoginForm(email: "jan@firma.pl", password: "correct horse battery"), jan_key(), db) is accounts.login.Session
-  log_in(accounts.login.LoginForm(email: "zbyt@firma.pl", password: "correct horse battery"), jan_key(), db) == accounts.login.TooManyLogins
+  log_in(accounts.login.LoginForm(email: "jan@webid.pl", password: "correct horse battery"), jan_key(), db) is accounts.login.Session
+  log_in(accounts.login.LoginForm(email: "zbyt@webid.pl", password: "correct horse battery"), jan_key(), db) == accounts.login.TooManyLogins
 
 test Gdy hasło zmieniło się w trakcie logowania, sesja nie powstaje
-  log_in(accounts.login.LoginForm(email: "zmiana@firma.pl", password: "correct horse battery"), jan_key(), db) == accounts.login.WrongLogin
+  log_in(accounts.login.LoginForm(email: "zmiana@webid.pl", password: "correct horse battery"), jan_key(), db) == accounts.login.WrongLogin
 
 test Tekst, który nie może być adresem albo hasłem, nie trafia do bazy
-  // Atrapa nie zna adresu ktos@firma.pl, więc pytanie o niego kończy się błędem bazy.
+  // Atrapa nie zna adresu ktos@webid.pl, więc pytanie o niego kończy się błędem bazy.
   log_in(accounts.login.LoginForm(email: "", password: "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
   log_in(accounts.login.LoginForm(email: "jan", password: "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
-  log_in(accounts.login.LoginForm(email: "ktos@firma.pl", password: letters(201)), random.token(), db) == accounts.login.WrongLogin
-  log_in(accounts.login.LoginForm(email: "ktos@firma.pl", password: letters(200)), random.token(), db) is postgres.QueryFailed
+  log_in(accounts.login.LoginForm(email: "ktos@webid.pl", password: letters(201)), random.token(), db) == accounts.login.WrongLogin
+  log_in(accounts.login.LoginForm(email: "ktos@webid.pl", password: letters(200)), random.token(), db) is postgres.QueryFailed
   log_in(accounts.login.LoginForm(email: "a@" + letters(196) + ".pl", password: "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
   log_in(accounts.login.LoginForm(email: "a@" + letters(195) + ".pl", password: "correct horse battery"), random.token(), db) is postgres.QueryFailed
 
