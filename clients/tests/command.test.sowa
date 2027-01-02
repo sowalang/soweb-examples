@@ -1,6 +1,6 @@
 test Polecenia z terminala
-  read_command(["user", "ola@firma.pl", "Viewer"]) == SaveAccount(email: "ola@firma.pl", role: accounts.person.Viewer)
-  read_command(["user", "ola@firma.pl", "editor"]) == UnknownCommand
+  read_command(["user", "ola@webid.pl", "Viewer"]) == SaveAccount(email: "ola@webid.pl", role: accounts.person.Viewer)
+  read_command(["user", "ola@webid.pl", "editor"]) == UnknownCommand
   read_command(["user", "ola", "Viewer"]) == UnknownCommand
   read_command(["user", "ola", "Editor"]) == UnknownCommand
-  read_command(["user", "ola@firma.pl"]) == UnknownCommand
+  read_command(["user", "ola@webid.pl"]) == UnknownCommand

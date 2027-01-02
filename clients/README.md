@@ -11,7 +11,7 @@ Potrzebny jest PostgreSQL i Sowa nowsza niż 0.3.2, z [nazwą pliku w nazwie](ht
 ```sh
 createdb clients
 export CLIENTS_DB_LOGIN="jan:hasło"
-sowa run clients -- user ty@firma.pl Editor
+sowa run clients -- user ty@webid.pl Editor
 sowa run clients
 ```
 

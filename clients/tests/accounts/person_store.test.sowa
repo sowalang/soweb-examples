@@ -1,6 +1,6 @@
 test Konto zakłada się z rolą, a adres zapisuje małymi literami
-  save("Jan@Firma.pl", accounts.person.Editor, "correct horse battery", "abcdefghijklmnopqrstuvwxyz234567", db) == jan()
+  save("Jan@Webid.pl", accounts.person.Editor, "correct horse battery", "abcdefghijklmnopqrstuvwxyz234567", db) == jan()
 
 test Usunąć można tylko istniejące konto
-  delete(" Ola@firma.pl", db) == ola()
-  delete("nikt@firma.pl", db) == accounts.person.NoPerson
+  delete(" Ola@webid.pl", db) == ola()
+  delete("nikt@webid.pl", db) == accounts.person.NoPerson

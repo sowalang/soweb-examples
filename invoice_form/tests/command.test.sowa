@@ -7,8 +7,8 @@ test Polecenia z terminala
   read_command(["company", "0000000017", "Sowa 🦉", "Leśna 1"]) == WrongCompany
   read_command(["company", "0000000017", letters(200), letters(200)]) is SaveCompany
   read_command(["company", "0000000017", "Sowa"]) == UnknownCommand
-  read_command(["user", "jan@firma.pl", "000-00-00-018"]) == WrongPerson
+  read_command(["user", "jan@webid.pl", "000-00-00-018"]) == WrongPerson
   read_command(["user", "jan", "0000000017"]) == WrongPerson
-  read_command(["user", "jan@firma.pl"]) == UnknownCommand
-  read_command(["delete-user", "jan@firma.pl"]) == DeletePerson(email: "jan@firma.pl")
+  read_command(["user", "jan@webid.pl"]) == UnknownCommand
+  read_command(["delete-user", "jan@webid.pl"]) == DeletePerson(email: "jan@webid.pl")
   read_command(["start"]) == UnknownCommand

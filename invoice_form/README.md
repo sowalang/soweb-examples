@@ -15,7 +15,7 @@ sowa build --target js --only change,show invoice_form
 cp invoice_form/.sowa/app.js invoice_form/.sowa/libs/soweb-0.3.0/impl/browser/soweb.js invoice_form/impl/public/
 sowa build --native invoice_form
 invoice_form/.sowa/app company 000-00-00-017 "Rowerownia Pod Dębem" "Rowerowa 7, Toruń"
-invoice_form/.sowa/app user ty@firma.pl 000-00-00-017
+invoice_form/.sowa/app user ty@webid.pl 000-00-00-017
 invoice_form/.sowa/app
 ```
 

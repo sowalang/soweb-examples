@@ -1,8 +1,8 @@
 test Strona mówi, kto jest zalogowany
   html = text(handle_all(get_page("/", ""), db, random, terminal))
-  contains(html, "<span>jan@firma.pl</span>") == true
+  contains(html, "<span>jan@webid.pl</span>") == true
   contains(html, "action=\"/logout\"") == true
-  contains(text(handle(sent_by(get_page("/", ""), ola_key()), db, terminal)), "ola@firma.pl (tylko oglądanie)") == true
+  contains(text(handle(sent_by(get_page("/", ""), ola_key()), db, terminal)), "ola@webid.pl (tylko oglądanie)") == true
   contains(text(handle_all(get_page("/login", ""), db, random, terminal)), "<nav>") == false
 
 test Bez zalogowanej osoby nie ma menu ani przycisków

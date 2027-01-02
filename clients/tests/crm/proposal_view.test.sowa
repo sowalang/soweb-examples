@@ -5,7 +5,7 @@ test Pusta lista propozycji mówi, że nic nie czeka
 test Wyróżnione są tylko pola, które się zmienią
   before = crm.Client(id: 1, name: "Sowa", nip: "1111111111", email: "a@sowa.pl")
   data = crm.client.ClientData(name: "Sowa", nip: "1234563218", email: "a@sowa.pl")
-  proposal = crm.Proposal(id: 1, action: crm.client.ChangeClient(id: 1, data: data), proposed_by: "ola@firma.pl")
+  proposal = crm.Proposal(id: 1, action: crm.client.ChangeClient(id: 1, data: data), proposed_by: "ola@webid.pl")
   html = to_string(proposal_page(proposal, before, [], jan()))
   contains(html, "<tr class='changed'><td>NIP</td>") == true
   contains(html, "<tr><td>Nazwa</td>") == true

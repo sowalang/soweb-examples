@@ -5,5 +5,5 @@ type Command = StartServer | SaveAccount(email: Email, role: accounts.person.Rol
 
 fn read_command(args: List<String>) -> Command
   example read_command([]) == StartServer
-  example read_command(["user", "jan@firma.pl", "Editor"]) == SaveAccount(email: "jan@firma.pl", role: accounts.person.Editor)
-  example read_command(["delete-user", "jan@firma.pl"]) == DeleteAccount(email: "jan@firma.pl")
+  example read_command(["user", "jan@webid.pl", "Editor"]) == SaveAccount(email: "jan@webid.pl", role: accounts.person.Editor)
+  example read_command(["delete-user", "jan@webid.pl"]) == DeleteAccount(email: "jan@webid.pl")

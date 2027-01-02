@@ -21,8 +21,8 @@ fn test_db(sent: Bytes) -> Bytes
   reject = "delete from proposals where id = $1 and approved_at is null returning id, action, proposed_by"
   approved = "select id, action, proposed_by, approved_by, date_trunc('second', approved_at at time zone 'Europe/Warsaw') as approved_at from proposals where approved_at is not null order by proposals.approved_at desc, id desc limit 100"
   proposed = ["id", "action", "proposed_by"]
-  ola = "ola@firma.pl"
-  jan = "jan@firma.pl"
+  ola = "ola@webid.pl"
+  jan = "jan@webid.pl"
   return postgres.fake(sent, logins() + [
     postgres.Answer(sql: search, values: [""], columns: columns, rows: [lis, sowa]),
     postgres.Answer(sql: search, values: ["lis & syn"], columns: columns, rows: [lis]),
@@ -76,9 +76,9 @@ fn logins() -> List<postgres.Answer>
   save = "insert into people (email, password_hash, role) values ($1, $2, $3) on conflict (email) do update set password_hash = excluded.password_hash, role = excluded.role returning id, email, role"
   delete = "delete from people where email = $1 returning id, email, role"
   columns = ["id", "email", "role"]
-  jan = [1, "jan@firma.pl", "Editor"]
-  ola = [2, "ola@firma.pl", "Viewer"]
-  ewa = [3, "ewa@firma.pl", "Boss"]
+  jan = [1, "jan@webid.pl", "Editor"]
+  ola = [2, "ola@webid.pl", "Viewer"]
+  ewa = [3, "ewa@webid.pl", "Boss"]
   return [
     postgres.Answer(sql: session, values: [jan_key()], columns: columns, rows: [jan]),
     postgres.Answer(sql: session, values: [ola_key()], columns: columns, rows: [ola]),
@@ -86,31 +86,31 @@ fn logins() -> List<postgres.Answer>
     postgres.Answer(sql: ai_key, values: [jan_key()], columns: columns, rows: [jan]),
     postgres.Answer(sql: ai_key, values: [ola_key()], columns: columns, rows: [ola]),
     postgres.Answer(sql: ai_key, values: [ewa_key()], columns: columns, rows: [ewa]),
-    postgres.Answer(sql: count, values: ["jan@firma.pl"], columns: ["attempts"], rows: [[10]]),
-    postgres.Answer(sql: hash, values: ["jan@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
-    postgres.Answer(sql: start, values: [jan_key(), "jan@firma.pl", password_in_db()], columns: columns, rows: [jan]),
-    postgres.Answer(sql: forget, values: ["jan@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: count, values: ["jan@webid.pl"], columns: ["attempts"], rows: [[10]]),
+    postgres.Answer(sql: hash, values: ["jan@webid.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    postgres.Answer(sql: start, values: [jan_key(), "jan@webid.pl", password_in_db()], columns: columns, rows: [jan]),
+    postgres.Answer(sql: forget, values: ["jan@webid.pl"], columns: [], rows: [[]]),
     postgres.Answer(sql: "delete from sessions where expires_at < now()", values: [], columns: [], rows: [[]]),
     postgres.Answer(sql: "delete from sessions where key_hash = sha256(convert_to($1, 'UTF8'))", values: [jan_key()], columns: [], rows: [[]]),
     postgres.Answer(sql: save_ai_key, values: [1, jan_key()], columns: [], rows: [[]]),
     postgres.Answer(sql: "delete from ai_keys where person_id = $1", values: [1], columns: [], rows: [[]]),
-    postgres.Answer(sql: save, values: ["jan@firma.pl", password_in_db(), "Editor"], columns: columns, rows: [jan]),
-    postgres.Answer(sql: "delete from sessions where person_id = (select id from people where email = $1)", values: ["jan@firma.pl"], columns: [], rows: [[]]),
-    postgres.Answer(sql: "delete from ai_keys where person_id = (select id from people where email = $1)", values: ["jan@firma.pl"], columns: [], rows: [[]]),
-    postgres.Answer(sql: "delete from login_attempts where email = $1", values: ["jan@firma.pl"], columns: [], rows: [[]]),
-    postgres.Answer(sql: delete, values: ["ola@firma.pl"], columns: columns, rows: [ola]),
+    postgres.Answer(sql: save, values: ["jan@webid.pl", password_in_db(), "Editor"], columns: columns, rows: [jan]),
+    postgres.Answer(sql: "delete from sessions where person_id = (select id from people where email = $1)", values: ["jan@webid.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from ai_keys where person_id = (select id from people where email = $1)", values: ["jan@webid.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: "delete from login_attempts where email = $1", values: ["jan@webid.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: delete, values: ["ola@webid.pl"], columns: columns, rows: [ola]),
     // Nie ma takiego konta.
-    postgres.Answer(sql: count, values: ["nikt@firma.pl"], columns: ["attempts"], rows: [[1]]),
-    postgres.Answer(sql: hash, values: ["nikt@firma.pl"], columns: ["password_hash"], rows: []),
-    postgres.Answer(sql: delete, values: ["nikt@firma.pl"], columns: columns, rows: []),
+    postgres.Answer(sql: count, values: ["nikt@webid.pl"], columns: ["attempts"], rows: [[1]]),
+    postgres.Answer(sql: hash, values: ["nikt@webid.pl"], columns: ["password_hash"], rows: []),
+    postgres.Answer(sql: delete, values: ["nikt@webid.pl"], columns: columns, rows: []),
     // Jedenasta próba z dobrym hasłem.
-    postgres.Answer(sql: count, values: ["zbyt@firma.pl"], columns: ["attempts"], rows: [[11]]),
-    postgres.Answer(sql: hash, values: ["zbyt@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    postgres.Answer(sql: count, values: ["zbyt@webid.pl"], columns: ["attempts"], rows: [[11]]),
+    postgres.Answer(sql: hash, values: ["zbyt@webid.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
     // Hasło zmieniło się między sprawdzeniem a początkiem sesji.
-    postgres.Answer(sql: count, values: ["zmiana@firma.pl"], columns: ["attempts"], rows: [[1]]),
-    postgres.Answer(sql: hash, values: ["zmiana@firma.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
-    postgres.Answer(sql: start, values: [jan_key(), "zmiana@firma.pl", password_in_db()], columns: columns, rows: []),
-    postgres.Answer(sql: forget, values: ["zmiana@firma.pl"], columns: [], rows: [[]]),
+    postgres.Answer(sql: count, values: ["zmiana@webid.pl"], columns: ["attempts"], rows: [[1]]),
+    postgres.Answer(sql: hash, values: ["zmiana@webid.pl"], columns: ["password_hash"], rows: [[password_in_db()]]),
+    postgres.Answer(sql: start, values: [jan_key(), "zmiana@webid.pl", password_in_db()], columns: columns, rows: []),
+    postgres.Answer(sql: forget, values: ["zmiana@webid.pl"], columns: [], rows: [[]]),
     // Sesja wygasła albo nigdy jej nie było.
     postgres.Answer(sql: session, values: [old_key()], columns: columns, rows: []),
   ]
@@ -134,10 +134,10 @@ fn old_key() -> String
   return "cccccccccccccccccccccccccccccccc"
 
 fn jan() -> accounts.Person
-  return accounts.Person(id: 1, email: "jan@firma.pl", role: accounts.person.Editor)
+  return accounts.Person(id: 1, email: "jan@webid.pl", role: accounts.person.Editor)
 
 fn ola() -> accounts.Person
-  return accounts.Person(id: 2, email: "ola@firma.pl", role: accounts.person.Viewer)
+  return accounts.Person(id: 2, email: "ola@webid.pl", role: accounts.person.Viewer)
 
 fn cookies(key: String | NoField) -> Cookies
   return Cookies(session: key)

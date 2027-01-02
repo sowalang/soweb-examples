@@ -23,7 +23,7 @@ test Po zalogowaniu wraca wypełniona faktura
   contains(out, "name=\"next\" value=\"/\"") == true
 
 test Dobre hasło zaczyna sesję i otwiera stronę, o którą ktoś prosił
-  handle(login_form("email=Jan%40firma.pl&password=correct+horse+battery&next=%2Finvoices%3Fbefore%3D11"), catalog(), db, random, terminal) == Redirect(to: "/invoices?before=11", cookies: signed_in(jan_key()))
+  handle(login_form("email=Jan%40webid.pl&password=correct+horse+battery&next=%2Finvoices%3Fbefore%3D11"), catalog(), db, random, terminal) == Redirect(to: "/invoices?before=11", cookies: signed_in(jan_key()))
 
 test Po zalogowaniu nie da się trafić na obcą stronę
   for next in ["%2F%2Finna.pl", "%2F%5Cinna.pl", "https%3A%2F%2Finna.pl", "", "invoices"]
@@ -33,17 +33,17 @@ test Po zalogowaniu nie da się trafić na obcą stronę
   contains(page, "name=\"next\" value=\"/\"") == true
 
 test Dobre hasło z obcym adresem otwiera stronę główną
-  text(handle(login_form("email=jan%40firma.pl&password=correct+horse+battery&next=%2F%2Finna.pl"), catalog(), db, random, terminal)) == "303 /"
+  text(handle(login_form("email=jan%40webid.pl&password=correct+horse+battery&next=%2F%2Finna.pl"), catalog(), db, random, terminal)) == "303 /"
 
 test Złe hasło wraca na formularz z adresem, ale bez hasła
-  page = text(handle(login_form("email=jan%40firma.pl&password=tajne-haslo&next=%2Finvoices"), catalog(), db, random, terminal))
+  page = text(handle(login_form("email=jan%40webid.pl&password=tajne-haslo&next=%2Finvoices"), catalog(), db, random, terminal))
   starts_with(page, "401 ") == true
   contains(page, "Zły adres albo hasło.") == true
-  contains(page, "value=\"jan@firma.pl\"") == true
+  contains(page, "value=\"jan@webid.pl\"") == true
   contains(page, "name=\"next\" value=\"/invoices\"") == true
   contains(page, "tajne-haslo") == false
   contains(text(handle(login_form("zepsute"), catalog(), db, random, terminal)), "Zły adres albo hasło.") == true
-  many = text(handle(login_form("email=zbyt%40firma.pl&password=correct+horse+battery&next=%2F"), catalog(), db, random, terminal))
+  many = text(handle(login_form("email=zbyt%40webid.pl&password=correct+horse+battery&next=%2F"), catalog(), db, random, terminal))
   contains(many, "za 15 minut") == true
 
 test Zalogowana osoba nie widzi już formularza logowania, a wylogowanie usuwa ciasteczko
@@ -54,7 +54,7 @@ test Każda strona mówi, kto i z jakiej firmy jest zalogowany
   for path in ["/", "/invoices", "/invoices/7", "/invoices/9"]
     page = text(handle(ask(path, ""), catalog(), db, random, terminal))
     contains(page, "<strong>Sowa &amp; Syn</strong>") == true
-    contains(page, "jan@firma.pl") == true
+    contains(page, "jan@webid.pl") == true
     contains(page, "action=\"/logout\"") == true
 
 test Cudzej faktury nie widać nigdzie
@@ -85,6 +85,6 @@ test Faktura i PDF mają sprzedawcę z chwili wystawienia
 
 test Zepsuty wiersz osoby to 500, a awaria bazy przy logowaniu to 503
   handle(by(ask("/", ""), odd_key()), catalog(), db, random, terminal) is InternalServerError
-  page = text(handle(login_form("email=awaria%40firma.pl&password=x&next=%2F"), catalog(), db, random, terminal))
+  page = text(handle(login_form("email=awaria%40webid.pl&password=x&next=%2F"), catalog(), db, random, terminal))
   starts_with(page, "503 ") == true
   contains(page, "Spróbuj za chwilę.") == true

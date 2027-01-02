@@ -7,4 +7,4 @@ type Command = StartServer | SaveCompany(data: accounts.company.CompanyData) | S
 fn read_command(args: List<String>) -> Command
   example read_command([]) == StartServer
   example read_command(["company", "000-00-00-017", "Sowa", "Leśna 1, Toruń"]) == SaveCompany(data: accounts.company.CompanyData(name: "Sowa", address: "Leśna 1, Toruń", nip: "0000000017"))
-  example read_command(["user", "jan@firma.pl", "0000000017"]) == SavePerson(email: "jan@firma.pl", nip: "0000000017")
+  example read_command(["user", "jan@webid.pl", "0000000017"]) == SavePerson(email: "jan@webid.pl", nip: "0000000017")
