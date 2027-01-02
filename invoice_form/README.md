@@ -6,7 +6,7 @@ Mały, cały moduł na [soweb](https://github.com/sowalang/soweb#ekran-w-przegl�
 
 ## Uruchomienie
 
-Potrzebny jest PostgreSQL i Sowa nowsza niż 0.3.2, z [nazwą pliku w nazwie](https://github.com/sowalang/sowa/pull/185). W katalogu głównym repozytorium:
+Potrzebny jest PostgreSQL i Sowa nowsza niż 0.3.2, z [nazwą pliku w nazwie](https://github.com/sowalang/sowa/pull/178). W katalogu głównym repozytorium:
 
 ```sh
 createdb invoice_form
