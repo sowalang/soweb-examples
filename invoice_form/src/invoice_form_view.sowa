@@ -1,0 +1,4 @@
+desc Formularz nowej faktury jako HTML.
+
+fn show(screen: Screen) -> Html
+  property not contains(to_string(show(screen)), "<script")

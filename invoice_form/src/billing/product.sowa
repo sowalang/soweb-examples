@@ -1,0 +1,12 @@
+desc Produkt z cennika.
+
+type Category = Wheels | Drive | Brakes | Comfort | Service
+
+type Product
+  id: Int
+  name: String
+  category: Category
+  unit: String
+  price: Money
+
+fn all() -> List<Product>

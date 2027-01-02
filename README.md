@@ -24,6 +24,8 @@ Zrób katalog z projektem w Sowie, dodaj framework i dopisz program do listy wy�
 sowa add https://github.com/sowalang/soweb nowy_przyklad
 ```
 
+Pliki nazwij tak, jak mówi [Gdzie co leży](https://github.com/sowalang/soweb#gdzie-co-leży) w soweb. Wzorem jest [invoice_form/](invoice_form/).
+
 Jak opisać PR, mówi [Opis PR w Sowie](https://github.com/sowalang/sowa/blob/main/docs/pull-requests.md).
 
 ## Licencja

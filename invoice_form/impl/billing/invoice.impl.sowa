@@ -1,0 +1,60 @@
+fn invoice_data(screen: Screen) -> InvoiceData | Missing
+  buyer = screen.client as crm.Client or return MissingBuyer
+  if len(screen.lines) == 0
+    return MissingItems
+  for item in items(screen.lines)
+    if item.quantity == 0
+      return WrongQuantity(product: item.name)
+  sold = items(screen.lines) as List<SoldItem>(len(value) >= 1) or return MissingItems
+  return InvoiceData(seller: screen.seller, buyer: buyer, items: sold, payment: screen.payment, days: screen.days, totals: totals(screen.lines))
+
+fn items(lines: List<Line>) -> List<Item>
+  return lines.map(l => Item(product_id: l.product.id, name: l.product.name, quantity: amount(l.quantity), unit: l.product.unit, price: l.product.price))
+
+fn amount(quantity: String) -> Int(value >= 0)
+  n = parse_int(quantity) as Int or return 0
+  if n < 0 || n > 9999
+    return 0
+  return n
+
+fn net(lines: List<Line>) -> Money
+  var out = to_money(0, 2)
+  for l in lines
+    out = out + l.product.price * amount(l.quantity)
+  return out
+
+fn vat(lines: List<Line>) -> Money
+  return round(net(lines) * 0.23, 2)
+
+fn total(lines: List<Line>) -> Money
+  return net(lines) + vat(lines)
+
+fn totals(lines: List<Line>) -> Totals
+  return Totals(net: net(lines), vat: vat(lines), total: total(lines))
+
+fn money(value: Money) -> String
+  parts = split(to_string(value), ".")
+  digits = chars(at(parts, 0))
+  var out = ""
+  var i = 0
+  for d in digits
+    if i > 0 && (len(digits) - i) % 3 == 0
+      out = out + " "
+    out = out + d
+    i = i + 1
+  return out + "," + at(parts, 1) + " zł"
+
+fn day(date: Date) -> String
+  months = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"]
+  return to_string(date.day) + " " + at(months, date.month - 1) + " " + to_string(date.year)
+
+fn payment_note(payment: Payment, days: Int) -> String
+  match payment
+    Transfer => return "Przelew, " + to_string(days) + " dni"
+    Card     => return "Zapłacono kartą"
+    Blik     => return "Zapłacono BLIK-iem"
+
+fn payment_terms(invoice: Invoice) -> String
+  if invoice.data.payment == Transfer
+    return "Przelew do " + day(invoice.due_on)
+  return payment_note(invoice.data.payment, invoice.data.days)

@@ -1,0 +1,9 @@
+desc Strony z wystawionymi fakturami.
+
+fn invoice_page(invoice: billing.Invoice) -> Html
+  property not contains(to_string(invoice_page(invoice)), "<script")
+
+fn list_page(list: billing.invoice.InvoiceList) -> Html
+  property not contains(to_string(list_page(list)), "<script")
+
+fn paper(title: String, note: String, seller: accounts.Company, buyer: crm.client.ChosenClient, items: List<billing.invoice.Item>, totals: billing.invoice.Totals, payment: String) -> Html

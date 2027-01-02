@@ -1,0 +1,90 @@
+fn catalog() -> Catalog
+  return Catalog(clients: crm.client.all(), products: billing.product.all())
+
+fn start() -> Screen
+  return load("", sowa(), catalog())
+
+fn after(query: String) -> String
+  return to_string(show(load(query, sowa(), catalog())))
+
+// Co pokaże przeglądarka, gdy zacznie od ekranu `before`: to samo co serwer albo pytanie do serwera.
+fn browser(before: String, query: String) -> String
+  answer = change(load(before, sowa(), catalog()), query)
+  match answer
+    AskServer => return "AskServer"
+    Screen s  => return to_string(show(s))
+
+test Szukanie nie zważa na polskie znaki i kolejność słów
+  page = after("search=lodz+ZURAW")
+  contains(page, "<mark>Żuraw</mark>") == true
+  contains(page, "<mark>Łódź</mark>") == true
+  contains(after("search=nie+ma+takiej"), "<mark>") == false
+
+test Przeglądarka sama zawęża listę, którą ma w całości
+  browser("search=zuraw+lo", "search=zuraw+lodz") == after("search=zuraw+lodz")
+  browser("search=zuraw+lo", "search=%C5%BBuraw+lodz") == after("search=%C5%BBuraw+lodz")
+
+test Gdy brakuje jej firm, pyta serwer
+  browser("", "search=zuraw") == "AskServer"
+  browser("search=zuraw+lo", "search=zuraw") == "AskServer"
+
+test Wybór, zakładki i pozycje nie potrzebują serwera
+  before = "search=zuraw+lo&client=114"
+  browser("search=zuraw+lo", before) == after(before)
+  browser(before, before + "&tab=BuyerTab&go=LinesTab") == after(before + "&tab=BuyerTab&go=LinesTab")
+  browser(before, before + "&tab=LinesTab&add=11") == after(before + "&tab=LinesTab&add=11")
+  lines = before + "&tab=LinesTab&lines[0].product=11&lines[0].quantity=2"
+  contains(browser(before, lines + "&more=11"), "value=\"3\"") == true
+  contains(browser(before, lines + "&remove=11"), "id=\"line-11\"") == false
+
+test Zła ilość zostaje w polu, a na fakturze liczy się jako zero
+  page = after("client=114&tab=LinesTab&lines[0].product=11&lines[0].quantity=dwa")
+  contains(page, "value=\"dwa\"") == true
+  billing.invoice.amount("9999") == 9999
+  billing.invoice.amount("10000") == 0
+  billing.invoice.amount("-1") == 0
+  billing.invoice.amount("") == 0
+
+test Tekst z pola nie staje się znacznikiem HTML
+  contains(after("search=%3Cimg+src%3Dx%3E"), "<img") == false
+
+test Przycisk „Wystaw fakturę” mówi, czego brakuje
+  button = "' disabled>Wystaw fakturę"
+  nobody = after("tab=PaymentTab&lines[0].product=11&lines[0].quantity=2")
+  contains(nobody, "Wybierz jeszcze nabywcę.") == true
+  contains(nobody, button) == true
+  nothing = after("tab=PaymentTab&client=114")
+  contains(nothing, "Dodaj choć jedną pozycję.") == true
+  contains(nothing, button) == true
+  wrong = after("tab=PaymentTab&client=114&lines[0].product=11&lines[0].quantity=2&lines[1].product=4&lines[1].quantity=dwa")
+  contains(wrong, "Popraw ilość: " + at(billing.product.all(), 3).name) == true
+  contains(wrong, button) == true
+  contains(after("tab=PaymentTab&client=114&lines[0].product=11&lines[0].quantity=2"), button) == false
+
+test Kwoty na fakturze
+  // Łańcuch 2 × 139,00 zł i dętka 3 × 24,90 zł.
+  chain = Line(product: at(billing.product.all(), 10), quantity: "2")
+  tube = Line(product: at(billing.product.all(), 3), quantity: "3")
+  billing.invoice.net([chain, tube]) == 352.70
+  billing.invoice.vat([chain, tube]) == 81.12
+  billing.invoice.total([chain, tube]) == 433.82
+  billing.invoice.total([chain with quantity: "dwa"]) == 0
+  billing.invoice.money(139) == "139,00 zł"
+  billing.invoice.money(1234.50) == "1 234,50 zł"
+
+test Font z PDF ma wszystkie znaki z nazw firm i produktów
+  clients = join(crm.client.all().map(c => c.name + c.street + c.city + c.nip), "")
+  products = join(billing.product.all().map(p => p.name + p.unit), "")
+  pdf.printable(clients, pdf.NotoSans) == clients
+  pdf.printable(products, pdf.NotoSans) == products
+
+test Klucz formularza zostaje w nim po każdej zmianie
+  before = "key=k1&search=zuraw+lo"
+  contains(after(before), "name=\"key\" value=\"k1\"") == true
+  contains(browser(before, before + "&client=114"), "name=\"key\" value=\"k1\"") == true
+  contains(browser(before, "search=zuraw+lodz"), "name=\"key\" value=\"k1\"") == true
+
+test Termin płatności spoza zakresu wraca do 14 dni
+  load("days=365", sowa(), catalog()).days == 365
+  load("days=366", sowa(), catalog()).days == 14
+  load("days=-1", sowa(), catalog()).days == 14

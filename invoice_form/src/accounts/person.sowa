@@ -1,0 +1,13 @@
+desc Osoba, która wystawia faktury.
+
+type PersonId = Int(value >= 1)
+
+type Email = String(valid_email(value))
+
+type Person
+  desc Należy do jednej firmy i widzi tylko jej faktury.
+  id: PersonId
+  email: Email
+  company: accounts.Company
+
+type PersonChange = PersonDeleted | NoPerson

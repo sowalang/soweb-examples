@@ -1,0 +1,8 @@
+desc Firmy w bazie. Zakłada je polecenie w terminalu, zob. {read_command}.
+
+fn save(data: accounts.company.CompanyData, db: Tcp) -> accounts.Company | StoreError
+  desc
+    Dodaje firmę. Gdy firma z tym NIP-em już jest, zmienia jej nazwę i adres, a wystawione wcześniej
+    faktury zostają ze starymi.
+
+fn find(nip: accounts.company.Nip, db: Tcp) -> accounts.Company | accounts.company.NoCompany | StoreError

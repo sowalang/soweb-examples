@@ -35,9 +35,9 @@ fn test_db(sent: Bytes) -> Bytes
   ])
 
 // Dwa łańcuchy za przelew w 7 dni.
-fn chain_invoice() -> InvoiceData
-  lines = [Line(product: at(all_products(), 10), quantity: "2")]
-  return InvoiceData(seller: sowa(), buyer: at(all_clients(), 113), items: [Item(product_id: 11, name: at(all_products(), 10).name, quantity: 2, unit: "szt.", price: 139)], payment: Transfer, days: 7, totals: totals(lines))
+fn chain_invoice() -> billing.invoice.InvoiceData
+  lines = [Line(product: at(billing.product.all(), 10), quantity: "2")]
+  return billing.invoice.InvoiceData(seller: sowa(), buyer: at(crm.client.all(), 113), items: [billing.invoice.Item(product_id: 11, name: at(billing.product.all(), 10).name, quantity: 2, unit: "szt.", price: 139)], payment: Transfer, days: 7, totals: billing.invoice.totals(lines))
 
 fn row(id: Int) -> List<postgres.Value>
   return [id, to_string(id) + "/2027", "2027-01-05", "2027-01-12", to_json(chain_invoice())]
@@ -105,11 +105,11 @@ fn accounts() -> List<postgres.Answer>
 fn password_in_db() -> String
   return "$scrypt$ln=14,r=8,p=5$abcdefghijklmnopqrstuvwxyz234567$x6PXGFt3T2kctxcovqW+/qI3ErqD+7z7f21O9Sx9asY"
 
-fn sowa() -> Company
-  return Company(id: 1, name: "Sowa & Syn", address: "Leśna 1, Toruń", nip: "0000000017")
+fn sowa() -> accounts.Company
+  return accounts.Company(id: 1, name: "Sowa & Syn", address: "Leśna 1, Toruń", nip: "0000000017")
 
-fn dab() -> Company
-  return Company(id: 2, name: "Dąb", address: "Polna 2, Łódź", nip: "0000000000")
+fn dab() -> accounts.Company
+  return accounts.Company(id: 2, name: "Dąb", address: "Polna 2, Łódź", nip: "0000000000")
 
 // Pierwszy `random.token()` w każdym teście, więc po zalogowaniu Jan dostaje właśnie ten klucz.
 fn jan_key() -> String
@@ -126,3 +126,30 @@ fn odd_key() -> String
 
 fn signed_in(key: String | NoField) -> Cookies
   return Cookies(session: key)
+
+fn letters(count: Int) -> String
+  var text = ""
+  while len(text) < count
+    text = text + "a"
+  return text
+
+// Żądania Jana z firmy Sowa.
+fn ask(path: String, query: String) -> Request
+  return Request(method: Get, path: path, query: query, body: "", cookies: signed_in(jan_key()))
+
+fn send(body: String) -> Request
+  return Request(method: Post, path: "/issue", query: "", body: body, cookies: signed_in(jan_key()))
+
+fn chain_form(key: String) -> String
+  return "key=" + key + "&client=114&lines[0].product=11&lines[0].quantity=2&payment=Transfer&days=7"
+
+fn text(response: Response) -> String
+  match response
+    Ok o =>
+      page = o.body as Html or return "plik"
+      return to_string(page)
+    Unauthorized u        => return "401 " + to_string(u.body)
+    NotFound n            => return "404 " + to_string(n.body)
+    Unavailable u         => return "503 " + to_string(u.body)
+    InternalServerError e => return "500 " + to_string(e.body)
+    Redirect r            => return "303 " + r.to

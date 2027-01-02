@@ -1,0 +1,81 @@
+desc Wystawiona faktura oraz kwoty i teksty, które są na ekranie i w pliku PDF.
+
+type InvoiceId = Int(value >= 1)
+
+type Item
+  desc Pozycja faktury. Nazwa i cena są skopiowane, więc zmiana cennika nie zmieni starej faktury.
+  product_id: Int
+  name: String
+  quantity: Int(value >= 0)
+  unit: String
+  price: Money
+
+type SoldItem = Item(value.quantity >= 1)
+
+type Totals
+  net: Money
+  vat: Money
+  total: Money
+
+type InvoiceData
+  desc To, co wybrał człowiek, razem z kwotami. Dane firm są skopiowane, więc ich zmiana nie zmieni starej faktury.
+  seller: accounts.Company
+  buyer: crm.Client
+  items: List<SoldItem>(len(value) >= 1)
+  payment: Payment
+  days: Days
+  totals: Totals
+
+type Invoice
+  desc `number` to np. 7/2027, a `due_on` to termin przelewu.
+  id: InvoiceId
+  number: String
+  issued_on: Date
+  due_on: Date
+  data: InvoiceData
+
+type FindError = NoInvoice
+
+type Before = InvoiceId | Newest
+
+type InvoiceList
+  desc Od najnowszej. `has_older` mówi, czy są jeszcze starsze.
+  invoices: List<Invoice>(len(value) <= 50)
+  has_older: Bool
+
+type Missing = MissingBuyer | MissingItems | WrongQuantity(product: String)
+
+fn invoice_data(screen: Screen) -> InvoiceData | Missing
+  desc Faktura gotowa do wystawienia albo pierwsza rzecz, której w niej brakuje.
+
+fn items(lines: List<Line>) -> List<Item>
+  desc Pozycje z formularza. Zła ilość to 0, zob. {amount}.
+
+fn amount(quantity: String) -> Int(value >= 0)
+  desc Ilość z pola formularza. Pusta, błędna, ujemna albo większa niż 9999 to 0.
+  example amount("3") == 3
+  example amount("dwa") == 0
+
+fn net(lines: List<Line>) -> Money
+
+fn vat(lines: List<Line>) -> Money
+  desc 23% od całej kwoty netto, zaokrąglone do grosza.
+
+fn total(lines: List<Line>) -> Money
+  desc Do zapłaty: netto i VAT.
+
+fn totals(lines: List<Line>) -> Totals
+  desc {net}, {vat} i {total} razem.
+
+fn money(value: Money) -> String
+  example money(12345.60) == "12 345,60 zł"
+
+fn day(date: Date) -> String
+  example day(parse_date("2027-01-05") as Date or return false) == "5 stycznia 2027"
+
+fn payment_note(payment: Payment, days: Int) -> String
+  desc `days` liczy się tylko przy przelewie.
+  example payment_note(Transfer, 14) == "Przelew, 14 dni"
+
+fn payment_terms(invoice: Invoice) -> String
+  desc To samo na wystawionej fakturze: przelew ma datę, do której trzeba zapłacić.

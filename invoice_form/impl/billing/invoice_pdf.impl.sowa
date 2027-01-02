@@ -1,0 +1,32 @@
+fn document(invoice: billing.Invoice) -> pdf.Document
+  d = invoice.data
+  columns = [pdf.column("Nazwa"), pdf.numbers("Ilość"), pdf.numbers("Cena netto"), pdf.numbers("Wartość netto")]
+  sums = [
+    ["Netto", "", "", billing.invoice.money(d.totals.net)],
+    ["VAT 23%", "", "", billing.invoice.money(d.totals.vat)],
+    ["Do zapłaty", "", "", billing.invoice.money(d.totals.total)],
+  ]
+  document = pdf.document("Faktura " + invoice.number, "pl", [
+    pdf.heading("Faktura " + invoice.number),
+    pdf.paragraph("Data wystawienia: " + billing.invoice.day(invoice.issued_on)),
+    pdf.Space(points: 8),
+    pdf.Columns(columns: [
+      side("Sprzedawca", d.seller.name, d.seller.address, accounts.company.nip_text(d.seller.nip)),
+      side("Nabywca", d.buyer.name, d.buyer.street + ", " + d.buyer.city, d.buyer.nip),
+    ]),
+    pdf.Space(points: 12),
+    pdf.table(columns, d.items.map(i => document_row(i))) with totals: sums,
+    pdf.Space(points: 12),
+    pdf.paragraph(billing.invoice.payment_terms(invoice)),
+  ])
+  return document with accent: "#006161", footer: "Przykład: firmy, NIP-y i ceny są zmyślone."
+
+fn side(title: String, name: String, address: String, nip: String) -> List<pdf.Item>
+  return [
+    pdf.paragraph(title) with size: 8, color: "#5b6668",
+    pdf.paragraph(name) with bold: true,
+    pdf.paragraph(address + "\nNIP " + nip),
+  ]
+
+fn document_row(item: billing.invoice.Item) -> List<String>
+  return [item.name, to_string(item.quantity) + " " + item.unit, billing.invoice.money(item.price), billing.invoice.money(item.price * item.quantity)]

@@ -1,0 +1,4 @@
+test Firmę znajduje się po NIP-ie
+  save(accounts.company.CompanyData(name: "Sowa & Syn", address: "Leśna 1, Toruń", nip: "0000000017"), db) == sowa()
+  find("0000000017", db) == sowa()
+  find("0000000000", db) == accounts.company.NoCompany

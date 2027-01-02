@@ -1,0 +1,7 @@
+desc To, co mają wszystkie strony.
+
+fn page(title: String, who: accounts.Person | accounts.login.LoggedOut, content: Html) -> Html
+  desc Cała strona. U góry jest firma, adres zalogowanej osoby i przycisk „Wyloguj”.
+
+fn message_page(text: String, advice: String, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  desc Cała strona z jednym komunikatem, np. o błędzie.

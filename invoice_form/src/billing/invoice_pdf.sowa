@@ -1,0 +1,4 @@
+desc Faktura do wydruku i do wysłania.
+
+fn document(invoice: billing.Invoice) -> pdf.Document
+  desc To samo, co na stronie wystawionej faktury, na kartkach A4. Plik robi z tego `pdf.render`.

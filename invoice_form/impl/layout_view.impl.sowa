@@ -1,0 +1,26 @@
+fn page(title: String, who: accounts.Person | accounts.login.LoggedOut, content: Html) -> Html
+  return html"
+    <!doctype html>
+    <html lang="pl">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title}</title>
+    <link rel="stylesheet" href="/style.css">
+    {bar(who)}
+    {content}
+    </html>
+    "
+
+fn bar(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  match who
+    accounts.login.LoggedOut => return html""
+    accounts.Person p  => return html"
+      <header class="bar">
+        <strong>{p.company.name}</strong>
+        <nav><a href="/">Nowa faktura</a> <a href="/invoices">Faktury</a></nav>
+        <form method="post" action="/logout"><span>{p.email}</span> <button>Wyloguj</button></form>
+      </header>
+      "
+
+fn message_page(text: String, advice: String, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page(text, who, html"<main class='list'><h1>{text}</h1><p>{advice}</p></main>")

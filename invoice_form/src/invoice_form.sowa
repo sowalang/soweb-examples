@@ -1,0 +1,44 @@
+desc Formularz nowej faktury: dane na ekranie i to, co zmienia wpisanie litery albo naciśnięcie przycisku.
+
+type Tab = BuyerTab | LinesTab | PaymentTab
+
+type Payment = Transfer | Card | Blik
+
+type Line
+  desc `quantity` to tekst z pola formularza, więc może być pusty albo błędny.
+  product: billing.Product
+  quantity: String
+
+type Days = Int(value >= 0 && value <= 365)
+
+type Screen
+  desc
+    `key` to losowy klucz formularza, zob. {billing.invoice_store.issue}. `found` to najwyżej 150 pierwszych firm, które
+    pasują do `search`, a `found_count` mówi, ile ich jest wszystkich.
+  seller: accounts.Company
+  key: String
+  tab: Tab
+  client: crm.client.ChosenClient
+  search: String
+  found: List<crm.Client>
+  found_count: Int
+  lines: List<Line>
+  product_search: String
+  products: List<billing.Product>
+  payment: Payment
+  days: Days
+
+type Catalog
+  clients: List<crm.Client>
+  products: List<billing.Product>
+
+type Answer = Screen | AskServer
+  desc `AskServer`: przeglądarka nie ma wszystkich danych, więc to samo pytanie idzie do serwera.
+
+fn change(screen: Screen, query: String) -> Answer
+  desc
+    Działa w przeglądarce po każdej literze i kliknięciu. `query` to pola formularza zapisane tak jak
+    w adresie, a `screen` to ostatni ekran z serwera. Wynik jest taki sam jak z {load}.
+
+fn load(query: String, seller: accounts.Company, catalog: Catalog) -> Screen
+  desc To samo na serwerze, który zna wszystkie firmy. `seller` to firma zalogowanej osoby, a nie pole formularza. Nowy formularz ma pusty `key`, a losuje go {handle}.

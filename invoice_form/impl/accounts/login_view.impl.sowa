@@ -1,0 +1,19 @@
+fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
+  return html"
+    <main class="login">
+      <h1>Zaloguj się</h1>
+      {login_note(note)}
+      <form method="post" action="/login">
+        <input type="hidden" name="next" value="{next}">
+        <label>E-mail <input type="email" name="email" value="{email}" autocomplete="username" required autofocus></label>
+        <label>Hasło <input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="main">Zaloguj</button>
+      </form>
+    </main>
+    "
+
+fn login_note(note: LoginNote) -> Html
+  match note
+    FirstTry      => return html""
+    accounts.login.WrongLogin    => return html"<p class='refusal' role='alert'>Zły adres albo hasło.</p>"
+    accounts.login.TooManyLogins => return html"<p class='refusal' role='alert'>Za dużo prób. Spróbuj ponownie za 15 minut.</p>"

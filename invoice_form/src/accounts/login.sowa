@@ -1,0 +1,18 @@
+desc Logowanie i sesja.
+
+type LoginForm
+  desc Pola formularza dokładnie tak, jak przyszły. `next` to strona, którą ktoś chciał otworzyć.
+  email: String
+  password: String
+  next: String
+
+type Session
+  desc `key` trafia do ciasteczka, a w bazie jest tylko jego skrót. Sesja trwa 30 dni.
+  key: String
+
+type LoginRefusal = WrongLogin | TooManyLogins
+  desc
+    `WrongLogin` nie mówi, czy zły jest adres, czy hasło. `TooManyLogins`: to już ponad 10 prób
+    w ciągu 15 minut dla tego adresu, więc nie pomoże nawet dobre hasło.
+
+type NoSession = LoggedOut

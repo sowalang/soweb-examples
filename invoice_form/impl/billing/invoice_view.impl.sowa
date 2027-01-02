@@ -1,0 +1,79 @@
+fn invoice_page(invoice: billing.Invoice) -> Html
+  d = invoice.data
+  return html"
+    <div class="layout issued">
+      <section class="editor">
+        <svg class="done" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M15 25l6.5 6.5L34 18"/></svg>
+        <h1>Faktura {invoice.number}</h1>
+        <p>Wystawiona {billing.invoice.day(invoice.issued_on)}.</p>
+        <p><a class="main" href="/invoices/{invoice.id}/pdf" target="_blank">Otwórz PDF</a></p>
+      </section>
+      {paper("Faktura " + invoice.number, billing.invoice.day(invoice.issued_on), d.seller, d.buyer, d.items, d.totals, billing.invoice.payment_terms(invoice))}
+    </div>
+    "
+
+fn list_page(list: billing.invoice.InvoiceList) -> Html
+  return html"
+    <main class="list">
+      <h1>Faktury</h1>
+      {invoice_table(list)}
+    </main>
+    "
+
+fn invoice_table(list: billing.invoice.InvoiceList) -> Html
+  if len(list.invoices) == 0
+    return html"<p class='empty'>Nie ma tu żadnej faktury.</p>"
+  rows = list.invoices.map(i => html"
+    <tr>
+      <td><a href="/invoices/{i.id}">{i.number}</a></td>
+      <td>{billing.invoice.day(i.issued_on)}</td>
+      <td>{i.data.buyer.name}</td>
+      <td class="number">{billing.invoice.money(i.data.totals.total)}</td>
+      <td><a href="/invoices/{i.id}/pdf" target="_blank" aria-label="PDF faktury {i.number}">PDF</a></td>
+    </tr>
+    ")
+  return html"
+    <table>
+      <thead><tr><th>Numer</th><th>Data</th><th>Nabywca</th><th class="number">Do zapłaty</th><th></th></tr></thead>
+      <tbody>{rows}</tbody>
+    </table>
+    {older(list)}
+    "
+
+fn older(list: billing.invoice.InvoiceList) -> Html
+  if not list.has_older
+    return html""
+  last = at(list.invoices, len(list.invoices) - 1)
+  return html"<nav><a href='/invoices?before={last.id}'>Starsze</a></nav>"
+
+fn paper(title: String, note: String, seller: accounts.Company, buyer: crm.client.ChosenClient, items: List<billing.invoice.Item>, totals: billing.invoice.Totals, payment: String) -> Html
+  rows = items.map(i => html"
+    <tr id="paper-{i.product_id}"><td>{i.name}</td><td>{i.quantity} {i.unit}</td><td>{billing.invoice.money(i.price * i.quantity)}</td></tr>
+    ")
+  return html"
+    <aside class="paper" aria-label="{title}: {note}">
+      <div class="paper-head">
+        <p>{title}</p>
+        <span>{note}</span>
+      </div>
+      <div class="sides">
+        <div><h2>Sprzedawca</h2><p><strong>{seller.name}</strong><br>{seller.address}<br>NIP {accounts.company.nip_text(seller.nip)}</p></div>
+        <div><h2>Nabywca</h2>{paper_client(buyer)}</div>
+      </div>
+      <table>
+        <thead><tr><th>Nazwa</th><th>Ilość</th><th>Netto</th></tr></thead>
+        <tbody>{rows}</tbody>
+      </table>
+      <dl>
+        <div><dt>Netto</dt><dd>{billing.invoice.money(totals.net)}</dd></div>
+        <div><dt>VAT 23%</dt><dd>{billing.invoice.money(totals.vat)}</dd></div>
+        <div class="sum"><dt>Do zapłaty</dt><dd>{billing.invoice.money(totals.total)}</dd></div>
+      </dl>
+      <p class="payment">{payment}</p>
+    </aside>
+    "
+
+fn paper_client(client: crm.client.ChosenClient) -> Html
+  match client
+    crm.Client c => return html"<p id='paper-client'><strong>{c.name}</strong><br>{c.street}, {c.city}<br>NIP {c.nip}</p>"
+    crm.client.NoClient => return html"<div class='blank'><i></i><i></i><i></i></div>"

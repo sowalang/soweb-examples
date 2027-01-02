@@ -1,0 +1,21 @@
+fn read_command(args: List<String>) -> Command
+  match args
+    [] => return StartServer
+    ["company", nip, name, address] =>
+      return SaveCompany(data: accounts.company.CompanyData(
+        name: printable(name) as accounts.company.FilledText or return WrongCompany,
+        address: printable(address) as accounts.company.FilledText or return WrongCompany,
+        nip: digits(nip) as accounts.company.Nip or return WrongCompany))
+    ["user", email, nip]   => return SavePerson(email: email as accounts.person.Email or return WrongPerson, nip: digits(nip) as accounts.company.Nip or return WrongPerson)
+    ["delete-user", email] => return DeletePerson(email: email)
+    _ => return UnknownCommand
+
+// Znaku spoza fontu nie dałoby się zapisać w PDF, więc taki tekst jest tak samo zły jak pusty.
+fn printable(text: String) -> String
+  if pdf.printable(text, pdf.NotoSans) == text
+    return trim(text)
+  return ""
+
+// NIP bez kresek i spacji.
+fn digits(nip: String) -> String
+  return remove(remove(nip, "-"), " ")

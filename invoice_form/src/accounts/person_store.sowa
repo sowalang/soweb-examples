@@ -1,0 +1,9 @@
+desc Konta w bazie. Zakłada je polecenie w terminalu, zob. {read_command}.
+
+fn save(email: accounts.person.Email, company: accounts.Company, password: String, token: String, db: Tcp) -> accounts.Person | StoreError
+  desc
+    Zakłada konto albo zmienia hasło i firmę istniejącego. Po zmianie trzeba zalogować się od nowa.
+    Oba teksty, `password` i `token`, to `random.token()`.
+
+fn delete(email: String, db: Tcp) -> accounts.person.PersonDeleted | accounts.person.NoPerson | StoreError
+  desc Usuwa konto. Zalogowana osoba od razu traci dostęp, a faktury zostają.

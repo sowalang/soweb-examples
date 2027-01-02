@@ -1,0 +1,90 @@
+fn by(request: Request, key: String | NoField) -> Request
+  return request with cookies: signed_in(key)
+
+fn login_form(body: String) -> Request
+  return Request(method: Post, path: "/login", query: "", body: body, cookies: signed_in(NoField))
+
+test Bez logowania każdy adres pokazuje formularz logowania
+  for path in ["/", "/invoices", "/invoices/7", "/invoices/7/pdf", "/invoices/9", "/login", "/nie-ma"]
+    for key in [NoField, "abc", old_key()]
+      page = text(handle(by(ask(path, ""), key), catalog(), db, random, terminal))
+      starts_with(page, "401 ") == true
+      contains(page, "name=\"next\" value=\"" + path + "\"") == true
+      contains(page, "class=\"bar\"") == false
+  page = text(handle(by(send(chain_form("pierwszy-raz")), NoField), catalog(), db, random, terminal))
+  starts_with(page, "401 ") == true
+
+test Po zalogowaniu wraca wypełniona faktura
+  page = text(handle(by(send("key=k1&client=114"), NoField), catalog(), db, random, terminal))
+  contains(page, "name=\"next\" value=\"/?key=k1&amp;client=114\"") == true
+  asked = text(handle(by(ask("/invoices", "before=11"), NoField), catalog(), db, random, terminal))
+  contains(asked, "value=\"/invoices?before=11\"") == true
+  out = text(handle(by(send("") with path: "/logout", NoField), catalog(), db, random, terminal))
+  contains(out, "name=\"next\" value=\"/\"") == true
+
+test Dobre hasło zaczyna sesję i otwiera stronę, o którą ktoś prosił
+  handle(login_form("email=Jan%40firma.pl&password=correct+horse+battery&next=%2Finvoices%3Fbefore%3D11"), catalog(), db, random, terminal) == Redirect(to: "/invoices?before=11", cookies: signed_in(jan_key()))
+
+test Po zalogowaniu nie da się trafić na obcą stronę
+  for next in ["%2F%2Finna.pl", "%2F%5Cinna.pl", "https%3A%2F%2Finna.pl", "", "invoices"]
+    page = text(handle(login_form("email=jan&password=x&next=" + next), catalog(), db, random, terminal))
+    contains(page, "name=\"next\" value=\"/\"") == true
+  page = text(handle(by(ask("//inna.pl", ""), NoField), catalog(), db, random, terminal))
+  contains(page, "name=\"next\" value=\"/\"") == true
+
+test Dobre hasło z obcym adresem otwiera stronę główną
+  text(handle(login_form("email=jan%40firma.pl&password=correct+horse+battery&next=%2F%2Finna.pl"), catalog(), db, random, terminal)) == "303 /"
+
+test Złe hasło wraca na formularz z adresem, ale bez hasła
+  page = text(handle(login_form("email=jan%40firma.pl&password=tajne-haslo&next=%2Finvoices"), catalog(), db, random, terminal))
+  starts_with(page, "401 ") == true
+  contains(page, "Zły adres albo hasło.") == true
+  contains(page, "value=\"jan@firma.pl\"") == true
+  contains(page, "name=\"next\" value=\"/invoices\"") == true
+  contains(page, "tajne-haslo") == false
+  contains(text(handle(login_form("zepsute"), catalog(), db, random, terminal)), "Zły adres albo hasło.") == true
+  many = text(handle(login_form("email=zbyt%40firma.pl&password=correct+horse+battery&next=%2F"), catalog(), db, random, terminal))
+  contains(many, "za 15 minut") == true
+
+test Zalogowana osoba nie widzi już formularza logowania, a wylogowanie usuwa ciasteczko
+  handle(ask("/login", ""), catalog(), db, random, terminal) == Redirect(to: "/", cookies: signed_in(jan_key()))
+  handle(send("") with path: "/logout", catalog(), db, random, terminal) == Redirect(to: "/", cookies: signed_in(NoField))
+
+test Każda strona mówi, kto i z jakiej firmy jest zalogowany
+  for path in ["/", "/invoices", "/invoices/7", "/invoices/9"]
+    page = text(handle(ask(path, ""), catalog(), db, random, terminal))
+    contains(page, "<strong>Sowa &amp; Syn</strong>") == true
+    contains(page, "jan@firma.pl") == true
+    contains(page, "action=\"/logout\"") == true
+
+test Cudzej faktury nie widać nigdzie
+  handle(ask("/invoices/7", ""), catalog(), db, random, terminal) is Ok
+  handle(by(ask("/invoices/7", ""), ola_key()), catalog(), db, random, terminal) is NotFound
+  handle(by(ask("/invoices/7/pdf", ""), ola_key()), catalog(), db, random, terminal) is NotFound
+  contains(text(handle(by(ask("/invoices", ""), ola_key()), catalog(), db, random, terminal)), "Nie ma tu żadnej faktury.") == true
+
+test Cudza faktura oddana przez bazę to błąd, a nie strona
+  billing.invoice_store.find(67, dab(), db) == BadRow
+  billing.invoice_store.find_all(67, dab(), db) == BadRow
+  handle(by(ask("/invoices/67", ""), ola_key()), catalog(), db, random, terminal) is InternalServerError
+
+test Sprzedawcą jest firma zalogowanej osoby, a nie pole formularza
+  page = text(handle(by(ask("/", "seller=1&seller.id=1&seller.name=Obca"), ola_key()), catalog(), db, random, terminal))
+  contains(page, "<strong>Dąb</strong><br>Polna 2, Łódź<br>NIP 000-00-00-000") == true
+  contains(page, "Obca") == false
+  // Atrapa zna fakturę z tego formularza tylko dla firmy Sowa, więc zapis faktury Oli odrzuca.
+  handle(by(send(chain_form("pierwszy-raz")), ola_key()), catalog(), db, random, terminal) is InternalServerError
+
+test Faktura i PDF mają sprzedawcę z chwili wystawienia
+  page = text(handle(ask("/invoices/7", ""), catalog(), db, random, terminal))
+  contains(page, "<strong>Sowa &amp; Syn</strong><br>Leśna 1, Toruń<br>NIP 000-00-00-017") == true
+  content = to_json(billing.invoice_pdf.document(billing.invoice_store.find(7, sowa(), db) as billing.Invoice or return false))
+  contains(content, "Sowa & Syn") == true
+  contains(content, "Leśna 1, Toruń") == true
+  contains(content, "000-00-00-017") == true
+
+test Zepsuty wiersz osoby to 500, a awaria bazy przy logowaniu to 503
+  handle(by(ask("/", ""), odd_key()), catalog(), db, random, terminal) is InternalServerError
+  page = text(handle(login_form("email=awaria%40firma.pl&password=x&next=%2F"), catalog(), db, random, terminal))
+  starts_with(page, "503 ") == true
+  contains(page, "Spróbuj za chwilę.") == true
