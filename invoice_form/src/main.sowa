@@ -1,24 +1,4 @@
-type Cookies
-  desc `session` to klucz zalogowanej osoby.
-  session: String | NoField
-
-type Request
-  method: Method
-  path: String
-  query: String
-  body: String
-  cookies: Cookies
-
-type Response = Ok(body: Html | File) | Redirect(to: LocalPath, cookies: Cookies) | Unauthorized(body: Html) | NotFound(body: Html)
-  | InternalServerError(body: Html) | Unavailable(body: Html)
-
 fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
   desc
     Tworzy tabele i uruchamia serwer. Po `--` zakłada firmę albo konto, zob. {read_command}. Gdy baza nie
     odpowiada, kończy się z błędem. Nabywcy i produkty są w pamięci programu.
-
-fn handle(request: Request, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
-  desc
-    Bez logowania każdy adres pokazuje formularz logowania. Zalogowana osoba widzi tylko faktury swojej firmy,
-    a cudza to 404. `GET /` pokazuje formularz, a `POST /issue` wystawia fakturę i odsyła na jej stały adres
-    `/invoices/ID`. Niepełna wraca do formularza. Powód błędu bazy trafia tylko do terminala.

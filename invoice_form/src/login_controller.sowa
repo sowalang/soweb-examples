@@ -1,0 +1,8 @@
+desc Co robią adresy logowania. Same adresy są w {handle}.
+
+fn ask_login(request: Request) -> Response
+  desc Formularz logowania zamiast strony, o którą ktoś prosił. Po zalogowaniu otworzy się ta strona.
+
+fn post_login(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+
+fn post_logout(request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response

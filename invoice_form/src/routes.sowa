@@ -1,0 +1,7 @@
+desc Adresy aplikacji. Każdy prowadzi do funkcji z pliku, który kończy się na `_controller`.
+
+fn handle(request: Request, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  desc
+    Bez logowania każdy adres pokazuje formularz logowania. Zalogowana osoba widzi tylko faktury swojej firmy,
+    a cudza to 404. `GET /` pokazuje formularz, a `POST /issue` wystawia fakturę i odsyła na jej stały adres
+    `/invoices/ID`. Niepełna wraca do formularza. Powód błędu bazy trafia tylko do terminala.

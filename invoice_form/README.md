@@ -25,6 +25,21 @@ Tabele tworzy sam program. Gdy baza nie odpowiada, kończy się od razu z powode
 
 Firmy, NIP-y i ceny są zmyślone.
 
+## Gdzie co leży
+
+Układ jest taki jak w [każdej aplikacji na soweb](https://github.com/sowalang/soweb#gdzie-co-leży): nazwa pliku mówi, czego dotyczy i co robi.
+
+| Plik w `src/` | Co w nim jest |
+| --- | --- |
+| [routes](src/routes.sowa) | adresy; sama ich lista jest w [impl/routes.impl.sowa](impl/routes.impl.sowa) |
+| `invoice`, `company`, `person`, `login`, `client`, `product` | typy i zasady, bez bazy i bez HTML |
+| `…_store` | zapis i odczyt z bazy |
+| `…_controller` | co robi każdy adres |
+| `…_view`, `invoice_pdf` | strony i plik PDF |
+| [invoice_form](src/invoice_form.sowa), [invoice_form_view](src/invoice_form_view.sowa) | ekran formularza, który działa też w przeglądarce |
+
+Kod jest pod tą samą nazwą w `impl/`, a testy w `tests/`.
+
 ## Firmy i konta
 
 | Polecenie | Co robi |
@@ -35,15 +50,15 @@ Firmy, NIP-y i ceny są zmyślone.
 
 Serwer może wtedy działać. Nowe hasło i usunięcie konta od razu kończą wszystkie sesje tej osoby.
 
-- **Cudzej faktury nie da się otworzyć.** `find_invoice` w [src/store.sowa](src/store.sowa) przyjmuje firmę i ma w wyniku warunek, że faktura jest od niej. Cudza faktura to dla strony to samo co brak faktury: 404.
+- **Cudzej faktury nie da się otworzyć.** `find_invoice` w [src/invoice_store.sowa](src/invoice_store.sowa) przyjmuje firmę i ma w wyniku warunek, że faktura jest od niej. Cudza faktura to dla strony to samo co brak faktury: 404.
 - **Firma pochodzi z konta, a nie z formularza.** Nie ma pola, w którym dałoby się podać inną.
 - **Sesja może wygasnąć w trakcie pisania.** Po zalogowaniu wraca ten sam, wypełniony formularz.
-- **Hasła i sesje są w bazie tylko jako skróty.** Logowanie jest w [src/login.sowa](src/login.sowa), a konta w [src/people.sowa](src/people.sowa). To kod tej aplikacji, a nie frameworka.
+- **Hasła i sesje są w bazie tylko jako skróty.** Logowanie jest w [src/login_store.sowa](src/login_store.sowa), a konta w [src/person_store.sowa](src/person_store.sowa). To kod tej aplikacji, a nie frameworka.
 
 ## Formularz
 
-- [`change`](src/change.sowa) mówi, jaki ekran będzie po wpisaniu litery albo kliknięciu.
-- [`show`](src/screen.sowa) robi z ekranu HTML.
+- [`change`](src/invoice_form.sowa) mówi, jaki ekran będzie po wpisaniu litery albo kliknięciu.
+- [`show`](src/invoice_form_view.sowa) robi z ekranu HTML.
 - `AskServer` znaczy, że przeglądarka nie ma wszystkich danych, np. szuka wśród 4800 firm. To samo pytanie idzie wtedy do serwera.
 
 Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a odświeżenie i „wstecz” pokazują ten sam ekran. W rogu widać, czy ostatnią zmianę policzyła przeglądarka, czy serwer, i ile to trwało.
@@ -57,11 +72,11 @@ Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a 
 | `/invoices/7` | strona faktury |
 | `/invoices/7/pdf` | ta sama faktura jako PDF |
 
-- **Niepełnej faktury nie da się zapisać.** [`invoice_data`](src/invoice.sowa) robi z ekranu `InvoiceData` albo mówi, czego brakuje. Zapis w [src/store.sowa](src/store.sowa) przyjmuje tylko `InvoiceData`.
+- **Niepełnej faktury nie da się zapisać.** [`invoice_data`](src/invoice.sowa) robi z ekranu `InvoiceData` albo mówi, czego brakuje. Zapis w [src/invoice_store.sowa](src/invoice_store.sowa) przyjmuje tylko `InvoiceData`.
 - **Numery nie mają dziur.** Numer i faktura powstają w jednym zapytaniu, więc nieudany zapis nie zużywa numeru. Każda firma i każdy rok liczą się od 1.
 - **Jeden formularz to jedna faktura.** Formularz ma losowy klucz. Podwójne kliknięcie albo ponowienie po zerwanym połączeniu prowadzi do tej samej faktury, a nie do drugiej.
 - **Wystawiona faktura się nie zmienia.** W bazie są dane sprzedawcy i nabywcy, ceny i sumy z chwili wystawienia, a nie odwołania do firmy i katalogu.
-- **PDF powstaje na żądanie.** Układa go [`invoice_document`](src/document.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf).
+- **PDF powstaje na żądanie.** Układa go [`invoice_document`](src/invoice_pdf.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf).
 
 ## Czego nie ma
 
@@ -70,7 +85,7 @@ Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a 
 - **Zmiany hasła na stronie.** Nowe hasło robi polecenie `user`.
 - **Limitu prób dla komputera.** Po 10 próbach w ciągu 15 minut logowanie na dany adres e-mail jest zablokowane, także z dobrym hasłem. Kto zna czyjś adres, może więc zablokować mu logowanie. Osób już zalogowanych to nie dotyczy.
 - **Korekt, usuwania i oznaczania jako zapłacone.**
-- **Klientów i produktów w bazie.** Są w kodzie, w [src/data.sowa](src/data.sowa).
+- **Klientów i produktów w bazie.** Są w kodzie, w [impl/client.impl.sowa](impl/client.impl.sowa) i [impl/product.impl.sowa](impl/product.impl.sowa).
 
 ## Pliki dla przeglądarki
 

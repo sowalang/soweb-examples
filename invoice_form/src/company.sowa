@@ -11,5 +11,14 @@ type Company
   address: String
   nip: Nip
 
+type FilledText = String(len(trim(value)) > 0 && len(value) <= 200)
+
+type CompanyData
+  name: FilledText
+  address: FilledText
+  nip: Nip
+
+type CompanyMissing = NoCompany
+
 fn nip_text(nip: Nip) -> String
   example nip_text("0000000017") == "000-00-00-017"

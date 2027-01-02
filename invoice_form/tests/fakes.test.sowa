@@ -126,3 +126,9 @@ fn odd_key() -> String
 
 fn signed_in(key: String | NoField) -> Cookies
   return Cookies(session: key)
+
+fn letters(count: Int) -> String
+  var text = ""
+  while len(text) < count
+    text = text + "a"
+  return text

@@ -1,0 +1,22 @@
+// Zmyślone dane. NIP zaczyna się od 000, a takiego urzędu nie ma, więc nie trafi na prawdziwą firmę.
+fn all_clients() -> List<Client>
+  first = split("Bałtyk,Bystra,Czapla,Dąb,Echo,Fala,Gawra,Halny,Iskra,Jantar,Kormoran,Lipa,Łabędź,Mewa,Modrzew,Narew,Orlik,Ostoja,Perkoz,Puszcza,Rosa,Ryś,Sokół,Sosna,Szarotka,Świerk,Tatry,Tęcza,Wilga,Wisła,Zamieć,Zorza,Żbik,Żuraw,Źródło,Borsuk,Cis,Dzięcioł,Gronostaj,Jarzębina", ",")
+  second = split("Rowery,Kurier,Logistyka,Sport,Turystyka,Wypożyczalnia,Serwis,Eventy,Hostel,Kawiarnia,Szkoła,Fundacja,Studio,Market,Ogród,Kajaki,Bistro,Drukarnia,Przewozy,Klub", ",")
+  form = split("sp. z o.o.,S.A.,sp.j.", ",")
+  city = split("Warszawa,Kraków,Łódź,Wrocław,Poznań,Gdańsk,Szczecin,Bydgoszcz,Lublin,Białystok,Katowice,Gdynia,Częstochowa,Radom,Toruń,Sosnowiec,Kielce,Rzeszów,Olsztyn,Opole,Zakopane,Sopot,Augustów", ",")
+  street = split("Polna,Leśna,Słoneczna,Krótka,Szkolna,Ogrodowa,Lipowa,Brzozowa,Łąkowa,Kwiatowa,Kościuszki,Mickiewicza,Długa,Rowerowa,Nadrzeczna", ",")
+  var out = []
+  var i = 0
+  while i < 4800
+    name = at(first, i % 40) + " " + at(second, i / 40 % 20) + " " + at(form, i / 800 % 3)
+    number = pad_left(to_string(1000 + i * 137 % 9000), 4, "0")
+    last = pad_left(to_string(i % 1000), 3, "0")
+    nip = "000-" + pad_left(to_string(i / 1000 + 10), 2, "0") + "-" + pad_left(to_string(i * 7 % 100), 2, "0") + "-" + last
+    place = at(street, i * 11 % 15) + " " + to_string(number_in_street(number))
+    out = out + [Client(id: i + 1, name: name, nip: nip, city: at(city, i * 5 % 23), street: place)]
+    i = i + 1
+  return out
+
+fn number_in_street(number: String) -> Int
+  n = parse_int(number) as Int or 1
+  return n % 120 + 1

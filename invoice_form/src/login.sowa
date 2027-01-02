@@ -1,4 +1,4 @@
-desc Logowanie i sesje. Hasło sprawdza Sowa, a tabele i limity ustala ta aplikacja.
+desc Logowanie i sesja.
 
 type LocalPath = String(starts_with(value, "/") && not starts_with(value, "//") && not starts_with(value, "/\\"))
   desc Adres w tej aplikacji. `//inna.pl` i `/\inna.pl` przeglądarka otworzyłaby jako inną stronę.
@@ -19,12 +19,3 @@ type LoginRefusal = WrongLogin | TooManyLogins
     w ciągu 15 minut dla tego adresu, więc nie pomoże nawet dobre hasło.
 
 type NoSession = LoggedOut
-
-fn log_in(form: LoginForm, token: String, db: Tcp) -> Session | WrongLogin | TooManyLogins | StoreError
-  desc Sprawdza hasło i zaczyna sesję. `token` to `random.token()` i zostaje kluczem sesji.
-
-fn log_out(session: String | NoField, db: Tcp) -> LoggedOut | StoreError
-  desc Kończy jedną sesję. Inne przeglądarki tej osoby zostają zalogowane.
-
-fn find_person(session: String | NoField, db: Tcp) -> Person | LoggedOut | StoreError
-  desc Kto wysłał żądanie z tym ciasteczkiem i w jakiej jest firmie.

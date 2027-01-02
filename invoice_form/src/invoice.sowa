@@ -34,6 +34,15 @@ type Invoice
   due_on: Date
   data: InvoiceData
 
+type FindError = NoInvoice
+
+type Before = InvoiceId | Newest
+
+type InvoiceList
+  desc Od najnowszej. `has_older` mówi, czy są jeszcze starsze.
+  invoices: List<Invoice>(len(value) <= 50)
+  has_older: Bool
+
 type Missing = MissingBuyer | MissingItems | WrongQuantity(product: String)
 
 fn invoice_data(screen: Screen) -> InvoiceData | Missing

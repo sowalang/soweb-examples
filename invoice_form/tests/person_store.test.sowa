@@ -1,0 +1,4 @@
+test Konto ma firmę, a adres zapisuje się małymi literami
+  save_person("Jan@Firma.pl", sowa(), "correct horse battery", "abcdefghijklmnopqrstuvwxyz234567", db) == Person(id: 1, email: "jan@firma.pl", company: sowa())
+  delete_person(" Jan@firma.pl", db) == PersonDeleted
+  delete_person("nikt@firma.pl", db) == NoPerson

@@ -1,0 +1,49 @@
+type ListQuery
+  before: InvoiceId | NoField
+
+fn get_form(request: Request, person: Person, catalog: Catalog, random: Random) -> Response
+  return Ok(body: form_page(with_key(load(request.query, person.company, catalog), random), person))
+
+// Po zapisie jest przekierowanie, więc odświeżenie strony niczego nie wystawi.
+fn post_issue(request: Request, person: Person, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  screen = with_key(load(request.body, person.company, catalog), random)
+  data = invoice_data(screen) as InvoiceData or return Ok(body: form_page(screen, person))
+  match issue_invoice(data, screen.key, db)
+    Invoice i    => return Redirect(to: "/invoices/" + to_string(i.id), cookies: request.cookies)
+    StoreError e => return broken(e, request, person, terminal)
+
+fn get_invoices(request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
+  asked = request.query as ListQuery or return not_found(person)
+  match find_invoices(asked.before as InvoiceId or Newest, person.company, db)
+    InvoiceList list => return Ok(body: page("Faktury", person, list_page(list)))
+    StoreError e     => return broken(e, request, person, terminal)
+
+fn get_invoice(id: String, request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as InvoiceId or return not_found(person)
+  match find_invoice(number, person.company, db)
+    Invoice i    => return Ok(body: page("Faktura " + i.number, person, invoice_page(i)))
+    NoInvoice    => return not_found(person)
+    StoreError e => return broken(e, request, person, terminal)
+
+fn get_invoice_pdf(id: String, request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as InvoiceId or return not_found(person)
+  match find_invoice(number, person.company, db)
+    Invoice i    => return pdf_file(i, person)
+    NoInvoice    => return not_found(person)
+    StoreError e => return broken(e, request, person, terminal)
+
+fn pdf_file(invoice: Invoice, person: Person) -> Response
+  content = pdf.render(invoice_document(invoice)) as Bytes or return InternalServerError(body: message_page("Nie udało się zrobić pliku PDF.", "", person))
+  return Ok(body: File(name: "Faktura " + join(split(invoice.number, "/"), "-") + ".pdf", content: content))
+
+fn with_key(screen: Screen, random: Random) -> Screen
+  if screen.key == ""
+    return screen with key: random.token()
+  return screen
+
+fn form_page(screen: Screen, person: Person) -> Html
+  return page("Nowa faktura", person, html"
+    <script type="module" src="/meter.js"></script>
+    {soweb.browser_screen(to_json(screen), show(screen), soweb.Scripts(app: "/app.js", soweb: "/soweb.js"))}
+    <output id="meter" aria-live="off"></output>
+    ")

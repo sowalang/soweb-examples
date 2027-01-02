@@ -1,5 +1,0 @@
-desc Zmyślone firmy i produkty do pokazu.
-
-fn all_clients() -> List<Client>
-
-fn all_products() -> List<Product>

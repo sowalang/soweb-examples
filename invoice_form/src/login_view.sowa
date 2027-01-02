@@ -1,0 +1,7 @@
+desc Strona logowania.
+
+type LoginNote = LoginRefusal | FirstTry
+
+fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
+  desc Formularz logowania. Po zalogowaniu otwiera się `next`.
+  property not contains(to_string(login_page(email, next, note)), "<script")

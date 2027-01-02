@@ -1,14 +1,13 @@
-type StoredInvoice
-  id: InvoiceId
-  number: String
-  issued_on: Date
-  due_on: Date
-  data: String
-
 fn create_tables(db: Tcp) -> TablesReady | StoreError
   for sql in tables_sql()
     try postgres.query(sql, [], db)
   return TablesReady
+
+fn reason(e: StoreError) -> String
+  match e
+    TcpError => return "baza nie odpowiada"
+    postgres.QueryFailed q => return "baza odmówiła: " + q.code + " " + q.message
+    BadRow => return "tabela w bazie ma inne kolumny albo błędne dane"
 
 // W `sessions` są tylko skróty kluczy. W `form` jest skrót klucza formularza i treści faktury. Nie powtarza się,
 // więc nie powtórzy się też faktura. Indeks służy liście, a tabela z wersji bez firm zatrzyma na nim program.
@@ -22,69 +21,3 @@ fn tables_sql() -> List<String>
     "create table if not exists invoices (id bigint generated always as identity primary key, company_id bigint not null references companies, number text not null, issued_on date not null, data jsonb not null, form bytea not null, unique (company_id, number), unique (company_id, form))",
     "create index if not exists invoices_of_company on invoices (company_id, id)",
   ]
-
-// 23505 to powtórzony klucz. Baza cofa wtedy także numer, więc nie zostaje po nim dziura.
-fn issue_invoice(data: InvoiceData, form: String, db: Tcp) -> Invoice(value.data.seller.id == data.seller.id) | StoreError
-  values = [to_json(data), form, data.seller.id]
-  match postgres.query(issue_sql(), values, db)
-    postgres.Rows rows => return the_invoice(rows, data.seller)
-    postgres.QueryFailed q =>
-      if q.code == "23505"
-        return the_invoice(try postgres.query(issued_sql(), values, db), data.seller)
-      return q
-    TcpError => return TcpError
-
-fn the_invoice(rows: postgres.Rows, company: Company) -> Invoice | StoreError
-  match only_invoice(rows, company)
-    Invoice i    => return i
-    NoInvoice    => return BadRow
-    StoreError e => return e
-
-fn find_invoice(id: InvoiceId, company: Company, db: Tcp) -> Invoice(value.data.seller.id == company.id) | NoInvoice | StoreError
-  return try only_invoice(try postgres.query(find_sql(), [id, company.id], db), company)
-
-fn find_invoices(before: Before, company: Company, db: Tcp) -> InvoiceList | StoreError
-  found = try invoices(try postgres.query(list_sql(), [before_value(before), company.id], db), company)
-  var page = []
-  for invoice in found
-    if len(page) < 50
-      page = page + [invoice]
-  return InvoiceList(invoices: page, has_older: len(found) > 50)
-
-fn before_value(before: Before) -> postgres.Value
-  match before
-    InvoiceId id => return id
-    Newest       => return NoValue
-
-fn only_invoice(rows: postgres.Rows, company: Company) -> Invoice | NoInvoice | StoreError
-  match try invoices(rows, company)
-    [invoice] => return invoice
-    _ => return NoInvoice
-
-// Cudza faktura nie wyjdzie stąd nawet wtedy, gdy ktoś zepsuje zapytanie.
-fn invoices(rows: postgres.Rows, company: Company) -> List<Invoice> | StoreError
-  stored = postgres.json(rows) as List<StoredInvoice> or return BadRow
-  var all = []
-  for s in stored
-    data = s.data as InvoiceData or return BadRow
-    if data.seller.id != company.id
-      return BadRow
-    all = all + [Invoice(id: s.id, number: s.number, issued_on: s.issued_on, due_on: s.due_on, data: data)]
-  return all
-
-// Wiersz firmy i roku w `invoice_numbers` wpuszcza jej faktury po jednej. Data nie cofa się względem poprzedniego numeru,
-// nawet gdy dwie osoby wystawiają faktury o północy.
-fn issue_sql() -> String
-  return "with today as (select (now() at time zone 'Europe/Warsaw')::date as day), next as (insert into invoice_numbers as n (company_id, year, last, issued_on) select $3::bigint, extract(year from day), 1, day from today on conflict (company_id, year) do update set last = n.last + 1, issued_on = greatest(n.issued_on, excluded.issued_on) returning year, last, issued_on) insert into invoices (company_id, number, issued_on, data, form) select $3::bigint, last || '/' || year, issued_on, $1::text::jsonb, sha256(convert_to($2 || $1::text, 'UTF8')) from next returning " + columns()
-
-fn issued_sql() -> String
-  return "select " + columns() + " from invoices where company_id = $3 and form = sha256(convert_to($2 || $1::text, 'UTF8'))"
-
-fn find_sql() -> String
-  return "select " + columns() + " from invoices where id = $1 and company_id = $2"
-
-fn list_sql() -> String
-  return "select " + columns() + " from invoices where company_id = $2 and ($1::bigint is null or id < $1) order by id desc limit 51"
-
-fn columns() -> String
-  return "id, number, issued_on, issued_on + (data->>'days')::int as due_on, data::text as data"

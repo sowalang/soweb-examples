@@ -1,0 +1,12 @@
+desc Nabywca na fakturze.
+
+type Client
+  id: Int
+  name: String
+  nip: String
+  city: String
+  street: String
+
+type ChosenClient = Client | NoClient
+
+fn all_clients() -> List<Client>

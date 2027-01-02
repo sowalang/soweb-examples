@@ -1,47 +1,3 @@
-fn page(title: String, who: Person | LoggedOut, content: Html) -> Html
-  return html"
-    <!doctype html>
-    <html lang="pl">
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{title}</title>
-    <link rel="stylesheet" href="/style.css">
-    {bar(who)}
-    {content}
-    </html>
-    "
-
-fn bar(who: Person | LoggedOut) -> Html
-  match who
-    LoggedOut => return html""
-    Person p  => return html"
-      <header class="bar">
-        <strong>{p.company.name}</strong>
-        <nav><a href="/">Nowa faktura</a> <a href="/invoices">Faktury</a></nav>
-        <form method="post" action="/logout"><span>{p.email}</span> <button>Wyloguj</button></form>
-      </header>
-      "
-
-fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
-  return html"
-    <main class="login">
-      <h1>Zaloguj się</h1>
-      {login_note(note)}
-      <form method="post" action="/login">
-        <input type="hidden" name="next" value="{next}">
-        <label>E-mail <input type="email" name="email" value="{email}" autocomplete="username" required autofocus></label>
-        <label>Hasło <input type="password" name="password" autocomplete="current-password" required></label>
-        <button class="main">Zaloguj</button>
-      </form>
-    </main>
-    "
-
-fn login_note(note: LoginNote) -> Html
-  match note
-    FirstTry      => return html""
-    WrongLogin    => return html"<p class='refusal' role='alert'>Zły adres albo hasło.</p>"
-    TooManyLogins => return html"<p class='refusal' role='alert'>Za dużo prób. Spróbuj ponownie za 15 minut.</p>"
-
 fn invoice_page(invoice: Invoice) -> Html
   d = invoice.data
   return html"
@@ -89,3 +45,35 @@ fn older(list: InvoiceList) -> Html
     return html""
   last = at(list.invoices, len(list.invoices) - 1)
   return html"<nav><a href='/invoices?before={last.id}'>Starsze</a></nav>"
+
+fn paper(title: String, note: String, seller: Company, buyer: ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html
+  rows = items.map(i => html"
+    <tr id="paper-{i.product_id}"><td>{i.name}</td><td>{i.quantity} {i.unit}</td><td>{money(i.price * i.quantity)}</td></tr>
+    ")
+  return html"
+    <aside class="paper" aria-label="{title}: {note}">
+      <div class="paper-head">
+        <p>{title}</p>
+        <span>{note}</span>
+      </div>
+      <div class="sides">
+        <div><h2>Sprzedawca</h2><p><strong>{seller.name}</strong><br>{seller.address}<br>NIP {nip_text(seller.nip)}</p></div>
+        <div><h2>Nabywca</h2>{paper_client(buyer)}</div>
+      </div>
+      <table>
+        <thead><tr><th>Nazwa</th><th>Ilość</th><th>Netto</th></tr></thead>
+        <tbody>{rows}</tbody>
+      </table>
+      <dl>
+        <div><dt>Netto</dt><dd>{money(totals.net)}</dd></div>
+        <div><dt>VAT 23%</dt><dd>{money(totals.vat)}</dd></div>
+        <div class="sum"><dt>Do zapłaty</dt><dd>{money(totals.total)}</dd></div>
+      </dl>
+      <p class="payment">{payment}</p>
+    </aside>
+    "
+
+fn paper_client(client: ChosenClient) -> Html
+  match client
+    Client c => return html"<p id='paper-client'><strong>{c.name}</strong><br>{c.street}, {c.city}<br>NIP {c.nip}</p>"
+    NoClient => return html"<div class='blank'><i></i><i></i><i></i></div>"
