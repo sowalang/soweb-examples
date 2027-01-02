@@ -15,5 +15,5 @@ fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
 fn login_note(note: LoginNote) -> Html
   match note
     FirstTry      => return html""
-    WrongLogin    => return html"<p class='refusal' role='alert'>Zły adres albo hasło.</p>"
-    TooManyLogins => return html"<p class='refusal' role='alert'>Za dużo prób. Spróbuj ponownie za 15 minut.</p>"
+    accounts.login.WrongLogin    => return html"<p class='refusal' role='alert'>Zły adres albo hasło.</p>"
+    accounts.login.TooManyLogins => return html"<p class='refusal' role='alert'>Za dużo prób. Spróbuj ponownie za 15 minut.</p>"

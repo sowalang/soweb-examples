@@ -19,5 +19,5 @@ type Response = Ok(body: Html | File) | Redirect(to: LocalPath, cookies: Cookies
 
 fn not_found(person: accounts.Person) -> Response
 
-fn broken(e: StoreError, request: Request, who: accounts.Person | accounts.LoggedOut, terminal: Terminal) -> Response
+fn broken(e: StoreError, request: Request, who: accounts.Person | accounts.login.LoggedOut, terminal: Terminal) -> Response
   desc Strona, gdy zawiodła baza. Powód trafia tylko do terminala.

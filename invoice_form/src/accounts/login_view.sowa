@@ -1,6 +1,6 @@
 desc Strona logowania.
 
-type LoginNote = LoginRefusal | FirstTry
+type LoginNote = accounts.login.LoginRefusal | FirstTry
 
 fn login_page(email: String, next: LocalPath, note: LoginNote) -> Html
   desc Formularz logowania. Po zalogowaniu otwiera się `next`.

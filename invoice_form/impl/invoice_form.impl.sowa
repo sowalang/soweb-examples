@@ -29,17 +29,17 @@ fn change(screen: Screen, query: String) -> Answer
   if client == AskServer
     return AskServer
   if search == screen.search
-    return fill(fields, screen.seller, key, client as crm.Client or crm.NoClient, screen.found, screen.found_count, screen.products)
+    return fill(fields, screen.seller, key, client as crm.Client or crm.client.NoClient, screen.found, screen.found_count, screen.products)
   // Nowy tekst tylko zawęża stary, a serwer przysłał wszystkie firmy, które pasowały do starego.
   if screen.found_count > len(screen.found) || not starts_with(plain(search), plain(screen.search))
     return AskServer
   words = search_words(search)
   found = screen.found.filter(c => has_words(client_text(c), words))
-  return fill(fields, screen.seller, key, client as crm.Client or crm.NoClient, found, len(found), screen.products)
+  return fill(fields, screen.seller, key, client as crm.Client or crm.client.NoClient, found, len(found), screen.products)
 
-fn known_client(fields: Fields, s: Screen) -> crm.Client | crm.NoClient | AskServer
-  id = fields.client as Int or return crm.NoClient
-  current = s.client as crm.Client or crm.NoClient
+fn known_client(fields: Fields, s: Screen) -> crm.Client | crm.client.NoClient | AskServer
+  id = fields.client as Int or return crm.client.NoClient
+  current = s.client as crm.Client or crm.client.NoClient
   for c in s.found
     if c.id == id
       return c
@@ -48,7 +48,7 @@ fn known_client(fields: Fields, s: Screen) -> crm.Client | crm.NoClient | AskSer
       if c.id == id
         return c
       return AskServer
-    crm.NoClient => return AskServer
+    crm.client.NoClient => return AskServer
 
 fn load(query: String, seller: accounts.Company, catalog: Catalog) -> Screen
   fields = query as Fields or return load("", seller, catalog)
@@ -63,15 +63,15 @@ fn load(query: String, seller: accounts.Company, catalog: Catalog) -> Screen
         found = found + [c]
   return fill(fields, seller, fields.key as String or "", client_of(fields, catalog.clients), found, count, catalog.products)
 
-fn client_of(fields: Fields, clients: List<crm.Client>) -> crm.ChosenClient
-  id = fields.client as Int or return crm.NoClient
+fn client_of(fields: Fields, clients: List<crm.Client>) -> crm.client.ChosenClient
+  id = fields.client as Int or return crm.client.NoClient
   for c in clients
     if c.id == id
       return c
-  return crm.NoClient
+  return crm.client.NoClient
 
 // Wspólne dla przeglądarki i serwera: wykonuje naciśnięty przycisk i składa nowy ekran.
-fn fill(fields: Fields, seller: accounts.Company, key: String, client: crm.ChosenClient, found: List<crm.Client>, count: Int, products: List<billing.Product>) -> Screen
+fn fill(fields: Fields, seller: accounts.Company, key: String, client: crm.client.ChosenClient, found: List<crm.Client>, count: Int, products: List<billing.Product>) -> Screen
   added = fields.add as Int or -1
   lines = add_line(changed_lines(fields, products), added, products)
   current = fields.tab as Tab or BuyerTab
@@ -89,9 +89,9 @@ fn fill(fields: Fields, seller: accounts.Company, key: String, client: crm.Chose
     payment: fields.payment as Payment or Transfer,
     days: fields.days as Days or 14)
 
-fn kept_client(fields: Fields, client: crm.ChosenClient) -> crm.ChosenClient
+fn kept_client(fields: Fields, client: crm.client.ChosenClient) -> crm.client.ChosenClient
   match fields.other_client
-    String  => return crm.NoClient
+    String  => return crm.client.NoClient
     NoField => return client
 
 fn kept_product_search(fields: Fields) -> String
@@ -110,9 +110,9 @@ fn changed_lines(fields: Fields, products: List<billing.Product>) -> List<Line>
       NoProduct => out = out
       billing.Product p =>
         if p.id == more
-          out = out + [Line(product: p, quantity: to_string(billing.amount(l.quantity) + 1))]
+          out = out + [Line(product: p, quantity: to_string(billing.invoice.amount(l.quantity) + 1))]
         else if p.id == less
-          out = out + [Line(product: p, quantity: to_string(max(1, billing.amount(l.quantity) - 1)))]
+          out = out + [Line(product: p, quantity: to_string(max(1, billing.invoice.amount(l.quantity) - 1)))]
         else if p.id != remove
           out = out + [Line(product: p, quantity: l.quantity)]
   return out
@@ -125,7 +125,7 @@ fn add_line(lines: List<Line>, id: Int, products: List<billing.Product>) -> List
   for l in lines
     if l.product.id == id
       there = true
-      out = out + [Line(product: product, quantity: to_string(billing.amount(l.quantity) + 1))]
+      out = out + [Line(product: product, quantity: to_string(billing.invoice.amount(l.quantity) + 1))]
     else
       out = out + [l]
   if there

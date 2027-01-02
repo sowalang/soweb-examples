@@ -8,6 +8,6 @@ type Person
   desc Należy do jednej firmy i widzi tylko jej faktury.
   id: PersonId
   email: Email
-  company: Company
+  company: accounts.Company
 
 type PersonChange = PersonDeleted | NoPerson

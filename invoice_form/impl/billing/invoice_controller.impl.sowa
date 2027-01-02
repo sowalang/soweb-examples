@@ -1,5 +1,5 @@
 type ListQuery
-  before: InvoiceId | NoField
+  before: billing.invoice.InvoiceId | NoField
 
 fn get_form(request: Request, person: accounts.Person, catalog: Catalog, random: Random) -> Response
   return Ok(body: form_page(with_key(load(request.query, person.company, catalog), random), person))
@@ -7,33 +7,33 @@ fn get_form(request: Request, person: accounts.Person, catalog: Catalog, random:
 // Po zapisie jest przekierowanie, więc odświeżenie strony niczego nie wystawi.
 fn post_issue(request: Request, person: accounts.Person, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
   screen = with_key(load(request.body, person.company, catalog), random)
-  data = invoice_data(screen) as InvoiceData or return Ok(body: form_page(screen, person))
-  match issue_invoice(data, screen.key, db)
-    Invoice i    => return Redirect(to: "/invoices/" + to_string(i.id), cookies: request.cookies)
+  data = billing.invoice.invoice_data(screen) as billing.invoice.InvoiceData or return Ok(body: form_page(screen, person))
+  match billing.invoice_store.issue(data, screen.key, db)
+    billing.Invoice i    => return Redirect(to: "/invoices/" + to_string(i.id), cookies: request.cookies)
     StoreError e => return broken(e, request, person, terminal)
 
 fn get_invoices(request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
   asked = request.query as ListQuery or return not_found(person)
-  match find_invoices(asked.before as InvoiceId or Newest, person.company, db)
-    InvoiceList list => return Ok(body: page("Faktury", person, list_page(list)))
+  match billing.invoice_store.find_all(asked.before as billing.invoice.InvoiceId or billing.invoice.Newest, person.company, db)
+    billing.invoice.InvoiceList list => return Ok(body: page("Faktury", person, billing.invoice_view.list_page(list)))
     StoreError e     => return broken(e, request, person, terminal)
 
 fn get_invoice(id: String, request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
-  number = parse_int(id) as InvoiceId or return not_found(person)
-  match find_invoice(number, person.company, db)
-    Invoice i    => return Ok(body: page("Faktura " + i.number, person, invoice_page(i)))
-    NoInvoice    => return not_found(person)
+  number = parse_int(id) as billing.invoice.InvoiceId or return not_found(person)
+  match billing.invoice_store.find(number, person.company, db)
+    billing.Invoice i    => return Ok(body: page("Faktura " + i.number, person, billing.invoice_view.invoice_page(i)))
+    billing.invoice.NoInvoice    => return not_found(person)
     StoreError e => return broken(e, request, person, terminal)
 
 fn get_invoice_pdf(id: String, request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
-  number = parse_int(id) as InvoiceId or return not_found(person)
-  match find_invoice(number, person.company, db)
-    Invoice i    => return pdf_file(i, person)
-    NoInvoice    => return not_found(person)
+  number = parse_int(id) as billing.invoice.InvoiceId or return not_found(person)
+  match billing.invoice_store.find(number, person.company, db)
+    billing.Invoice i    => return pdf_file(i, person)
+    billing.invoice.NoInvoice    => return not_found(person)
     StoreError e => return broken(e, request, person, terminal)
 
-fn pdf_file(invoice: Invoice, person: accounts.Person) -> Response
-  content = pdf.render(invoice_document(invoice)) as Bytes or return InternalServerError(body: message_page("Nie udało się zrobić pliku PDF.", "", person))
+fn pdf_file(invoice: billing.Invoice, person: accounts.Person) -> Response
+  content = pdf.render(billing.invoice_pdf.document(invoice)) as Bytes or return InternalServerError(body: message_page("Nie udało się zrobić pliku PDF.", "", person))
   return Ok(body: File(name: "Faktura " + join(split(invoice.number, "/"), "-") + ".pdf", content: content))
 
 fn with_key(screen: Screen, random: Random) -> Screen

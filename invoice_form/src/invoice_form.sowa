@@ -13,12 +13,12 @@ type Days = Int(value >= 0 && value <= 365)
 
 type Screen
   desc
-    `key` to losowy klucz formularza, zob. {billing.issue_invoice}. `found` to najwyżej 150 pierwszych firm, które
+    `key` to losowy klucz formularza, zob. {billing.invoice_store.issue}. `found` to najwyżej 150 pierwszych firm, które
     pasują do `search`, a `found_count` mówi, ile ich jest wszystkich.
   seller: accounts.Company
   key: String
   tab: Tab
-  client: crm.ChosenClient
+  client: crm.client.ChosenClient
   search: String
   found: List<crm.Client>
   found_count: Int

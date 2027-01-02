@@ -27,8 +27,8 @@ test PDF ma numer w nazwie i to samo co strona
   file = answer.body as File or return false
   file.name == "Faktura 7-2027.pdf"
   slice(file.content, 0, 5) == to_bytes("%PDF-")
-  invoice = find_invoice(7, sowa(), db) as Invoice or return false
-  content = to_json(invoice_document(invoice))
+  invoice = billing.invoice_store.find(7, sowa(), db) as billing.Invoice or return false
+  content = to_json(billing.invoice_pdf.document(invoice))
   contains(content, "Faktura 7/2027") == true
   contains(content, "Data wystawienia: 5 stycznia 2027") == true
   contains(content, invoice.data.buyer.name) == true
@@ -67,6 +67,6 @@ test Awaria bazy to 503, a zepsuty wiersz to 500
   handle(ask("/invoices/66", ""), catalog(), db, random, terminal) is InternalServerError
 
 test Płatność kartą i BLIKIEM nie ma terminu
-  invoice = find_invoice(7, sowa(), db) as Invoice or return false
-  payment_terms(invoice with data: (invoice.data with payment: Card)) == "Zapłacono kartą"
-  payment_terms(invoice with data: (invoice.data with payment: Blik)) == "Zapłacono BLIK-iem"
+  invoice = billing.invoice_store.find(7, sowa(), db) as billing.Invoice or return false
+  billing.invoice.payment_terms(invoice with data: (invoice.data with payment: Card)) == "Zapłacono kartą"
+  billing.invoice.payment_terms(invoice with data: (invoice.data with payment: Blik)) == "Zapłacono BLIK-iem"

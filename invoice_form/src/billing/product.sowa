@@ -9,4 +9,4 @@ type Product
   unit: String
   price: Money
 
-fn all_products() -> List<Product>
+fn all() -> List<Product>

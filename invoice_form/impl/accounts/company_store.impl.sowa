@@ -1,12 +1,12 @@
-fn save_company(data: CompanyData, db: Tcp) -> Company | StoreError
-  match postgres.json(try postgres.query(save_company_sql(), [data.name, data.address, data.nip], db)) as List<Company> or return BadRow
+fn save(data: accounts.company.CompanyData, db: Tcp) -> accounts.Company | StoreError
+  match postgres.json(try postgres.query(save_company_sql(), [data.name, data.address, data.nip], db)) as List<accounts.Company> or return BadRow
     [company] => return company
     _         => return BadRow
 
-fn find_company(nip: Nip, db: Tcp) -> Company | NoCompany | StoreError
-  match postgres.json(try postgres.query("select id, name, address, nip from companies where nip = $1", [nip], db)) as List<Company> or return BadRow
+fn find(nip: accounts.company.Nip, db: Tcp) -> accounts.Company | accounts.company.NoCompany | StoreError
+  match postgres.json(try postgres.query("select id, name, address, nip from companies where nip = $1", [nip], db)) as List<accounts.Company> or return BadRow
     [company] => return company
-    _         => return NoCompany
+    _         => return accounts.company.NoCompany
 
 fn save_company_sql() -> String
   return "insert into companies (name, address, nip) values ($1, $2, $3) on conflict (nip) do update set name = excluded.name, address = excluded.address returning id, name, address, nip"

@@ -64,8 +64,8 @@ test Cudzej faktury nie widać nigdzie
   contains(text(handle(by(ask("/invoices", ""), ola_key()), catalog(), db, random, terminal)), "Nie ma tu żadnej faktury.") == true
 
 test Cudza faktura oddana przez bazę to błąd, a nie strona
-  billing.find_invoice(67, dab(), db) == BadRow
-  billing.find_invoices(67, dab(), db) == BadRow
+  billing.invoice_store.find(67, dab(), db) == BadRow
+  billing.invoice_store.find_all(67, dab(), db) == BadRow
   handle(by(ask("/invoices/67", ""), ola_key()), catalog(), db, random, terminal) is InternalServerError
 
 test Sprzedawcą jest firma zalogowanej osoby, a nie pole formularza
@@ -78,7 +78,7 @@ test Sprzedawcą jest firma zalogowanej osoby, a nie pole formularza
 test Faktura i PDF mają sprzedawcę z chwili wystawienia
   page = text(handle(ask("/invoices/7", ""), catalog(), db, random, terminal))
   contains(page, "<strong>Sowa &amp; Syn</strong><br>Leśna 1, Toruń<br>NIP 000-00-00-017") == true
-  content = to_json(billing.invoice_document(billing.find_invoice(7, sowa(), db) as billing.Invoice or return false))
+  content = to_json(billing.invoice_pdf.document(billing.invoice_store.find(7, sowa(), db) as billing.Invoice or return false))
   contains(content, "Sowa & Syn") == true
   contains(content, "Leśna 1, Toruń") == true
   contains(content, "000-00-00-017") == true

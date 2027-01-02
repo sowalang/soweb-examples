@@ -35,9 +35,9 @@ fn test_db(sent: Bytes) -> Bytes
   ])
 
 // Dwa łańcuchy za przelew w 7 dni.
-fn chain_invoice() -> billing.InvoiceData
-  lines = [Line(product: at(billing.all_products(), 10), quantity: "2")]
-  return billing.InvoiceData(seller: sowa(), buyer: at(crm.all_clients(), 113), items: [billing.Item(product_id: 11, name: at(billing.all_products(), 10).name, quantity: 2, unit: "szt.", price: 139)], payment: Transfer, days: 7, totals: billing.totals(lines))
+fn chain_invoice() -> billing.invoice.InvoiceData
+  lines = [Line(product: at(billing.product.all(), 10), quantity: "2")]
+  return billing.invoice.InvoiceData(seller: sowa(), buyer: at(crm.client.all(), 113), items: [billing.invoice.Item(product_id: 11, name: at(billing.product.all(), 10).name, quantity: 2, unit: "szt.", price: 139)], payment: Transfer, days: 7, totals: billing.invoice.totals(lines))
 
 fn row(id: Int) -> List<postgres.Value>
   return [id, to_string(id) + "/2027", "2027-01-05", "2027-01-12", to_json(chain_invoice())]

@@ -1,13 +1,13 @@
 desc Wystawione faktury w bazie. Program ich nie zmienia i nie usuwa.
 
-fn issue_invoice(data: InvoiceData, form: String, db: Tcp) -> Invoice(value.data.seller.id == data.seller.id) | StoreError
+fn issue(data: billing.invoice.InvoiceData, form: String, db: Tcp) -> billing.Invoice(value.data.seller.id == data.seller.id) | StoreError
   desc
     Zapisuje fakturę z dzisiejszą datą i następnym numerem w roku, bez dziur i powtórzeń. Każda firma ma
     swoje numery. `form` to klucz formularza: ta sama faktura z tego samego formularza wystawia się raz,
     także po podwójnym kliknięciu i po ponowieniu, gdy baza zerwała połączenie.
 
-fn find_invoice(id: InvoiceId, company: accounts.Company, db: Tcp) -> Invoice(value.data.seller.id == company.id) | NoInvoice | StoreError
+fn find(id: billing.invoice.InvoiceId, company: accounts.Company, db: Tcp) -> billing.Invoice(value.data.seller.id == company.id) | billing.invoice.NoInvoice | StoreError
   desc Faktura innej firmy to `NoInvoice`, tak samo jak numer, którego nie ma.
 
-fn find_invoices(before: Before, company: accounts.Company, db: Tcp) -> InvoiceList | StoreError
+fn find_all(before: billing.invoice.Before, company: accounts.Company, db: Tcp) -> billing.invoice.InvoiceList | StoreError
   desc Najwyżej 50 faktur tej firmy wystawionych przed fakturą `before`. Gdyby baza oddała cudzą, wynik to `BadRow`.

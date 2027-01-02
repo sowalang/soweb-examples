@@ -1,5 +1,5 @@
 fn catalog() -> Catalog
-  return Catalog(clients: crm.all_clients(), products: billing.all_products())
+  return Catalog(clients: crm.client.all(), products: billing.product.all())
 
 fn start() -> Screen
   return load("", sowa(), catalog())
@@ -40,10 +40,10 @@ test Wybór, zakładki i pozycje nie potrzebują serwera
 test Zła ilość zostaje w polu, a na fakturze liczy się jako zero
   page = after("client=114&tab=LinesTab&lines[0].product=11&lines[0].quantity=dwa")
   contains(page, "value=\"dwa\"") == true
-  billing.amount("9999") == 9999
-  billing.amount("10000") == 0
-  billing.amount("-1") == 0
-  billing.amount("") == 0
+  billing.invoice.amount("9999") == 9999
+  billing.invoice.amount("10000") == 0
+  billing.invoice.amount("-1") == 0
+  billing.invoice.amount("") == 0
 
 test Tekst z pola nie staje się znacznikiem HTML
   contains(after("search=%3Cimg+src%3Dx%3E"), "<img") == false
@@ -57,24 +57,24 @@ test Przycisk „Wystaw fakturę” mówi, czego brakuje
   contains(nothing, "Dodaj choć jedną pozycję.") == true
   contains(nothing, button) == true
   wrong = after("tab=PaymentTab&client=114&lines[0].product=11&lines[0].quantity=2&lines[1].product=4&lines[1].quantity=dwa")
-  contains(wrong, "Popraw ilość: " + at(billing.all_products(), 3).name) == true
+  contains(wrong, "Popraw ilość: " + at(billing.product.all(), 3).name) == true
   contains(wrong, button) == true
   contains(after("tab=PaymentTab&client=114&lines[0].product=11&lines[0].quantity=2"), button) == false
 
 test Kwoty na fakturze
   // Łańcuch 2 × 139,00 zł i dętka 3 × 24,90 zł.
-  chain = Line(product: at(billing.all_products(), 10), quantity: "2")
-  tube = Line(product: at(billing.all_products(), 3), quantity: "3")
-  billing.net([chain, tube]) == 352.70
-  billing.vat([chain, tube]) == 81.12
-  billing.total([chain, tube]) == 433.82
-  billing.total([chain with quantity: "dwa"]) == 0
-  billing.money(139) == "139,00 zł"
-  billing.money(1234.50) == "1 234,50 zł"
+  chain = Line(product: at(billing.product.all(), 10), quantity: "2")
+  tube = Line(product: at(billing.product.all(), 3), quantity: "3")
+  billing.invoice.net([chain, tube]) == 352.70
+  billing.invoice.vat([chain, tube]) == 81.12
+  billing.invoice.total([chain, tube]) == 433.82
+  billing.invoice.total([chain with quantity: "dwa"]) == 0
+  billing.invoice.money(139) == "139,00 zł"
+  billing.invoice.money(1234.50) == "1 234,50 zł"
 
 test Font z PDF ma wszystkie znaki z nazw firm i produktów
-  clients = join(crm.all_clients().map(c => c.name + c.street + c.city + c.nip), "")
-  products = join(billing.all_products().map(p => p.name + p.unit), "")
+  clients = join(crm.client.all().map(c => c.name + c.street + c.city + c.nip), "")
+  products = join(billing.product.all().map(p => p.name + p.unit), "")
   pdf.printable(clients, pdf.NotoSans) == clients
   pdf.printable(products, pdf.NotoSans) == products
 

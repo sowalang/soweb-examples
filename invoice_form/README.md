@@ -6,7 +6,7 @@ Mały, cały moduł na [soweb](https://github.com/sowalang/soweb#ekran-w-przegl�
 
 ## Uruchomienie
 
-Potrzebny jest PostgreSQL i Sowa nowsza niż 0.3.1, z [plikami w odpowiedzi serwera](https://github.com/sowalang/sowa/pull/151). W katalogu głównym repozytorium:
+Potrzebny jest PostgreSQL i Sowa nowsza niż 0.3.2, z [nazwą pliku w nazwie](https://github.com/sowalang/sowa/pull/185). W katalogu głównym repozytorium:
 
 ```sh
 createdb invoice_form
@@ -39,7 +39,7 @@ Układ jest taki jak w [każdej aplikacji na soweb](https://github.com/sowalang/
 | `web`, `store`, `layout_view`, `search` | wspólne dla wszystkich działów |
 | `main`, `command` | start programu i polecenia z terminala |
 
-Z innego działu woła się z jego nazwą: `billing.find_invoice`, `crm.Client`. Formularz leży poza `billing/`, bo `soweb.js` szuka `change` i `show` bez nazwy działu.
+Nazwa w kodzie to ścieżka do pliku: `billing.invoice_store.find` to funkcja `find` z `src/billing/invoice_store.sowa`. Typ, który nazywa się jak plik, go nie powtarza: `billing.Invoice`, `crm.Client`. Formularz leży poza `billing/`, bo `soweb.js` szuka `change` i `show` bez nazwy działu.
 
 Kod jest pod tą samą nazwą w `impl/`, a testy w `tests/`.
 
@@ -53,7 +53,7 @@ Kod jest pod tą samą nazwą w `impl/`, a testy w `tests/`.
 
 Serwer może wtedy działać. Nowe hasło i usunięcie konta od razu kończą wszystkie sesje tej osoby.
 
-- **Cudzej faktury nie da się otworzyć.** `find_invoice` w [src/billing/invoice_store.sowa](src/billing/invoice_store.sowa) przyjmuje firmę i ma w wyniku warunek, że faktura jest od niej. Cudza faktura to dla strony to samo co brak faktury: 404.
+- **Cudzej faktury nie da się otworzyć.** `find` w [src/billing/invoice_store.sowa](src/billing/invoice_store.sowa) przyjmuje firmę i ma w wyniku warunek, że faktura jest od niej. Cudza faktura to dla strony to samo co brak faktury: 404.
 - **Firma pochodzi z konta, a nie z formularza.** Nie ma pola, w którym dałoby się podać inną.
 - **Sesja może wygasnąć w trakcie pisania.** Po zalogowaniu wraca ten sam, wypełniony formularz.
 - **Hasła i sesje są w bazie tylko jako skróty.** Logowanie jest w [src/accounts/login_store.sowa](src/accounts/login_store.sowa), a konta w [src/accounts/person_store.sowa](src/accounts/person_store.sowa). To kod tej aplikacji, a nie frameworka.
@@ -79,7 +79,7 @@ Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a 
 - **Numery nie mają dziur.** Numer i faktura powstają w jednym zapytaniu, więc nieudany zapis nie zużywa numeru. Każda firma i każdy rok liczą się od 1.
 - **Jeden formularz to jedna faktura.** Formularz ma losowy klucz. Podwójne kliknięcie albo ponowienie po zerwanym połączeniu prowadzi do tej samej faktury, a nie do drugiej.
 - **Wystawiona faktura się nie zmienia.** W bazie są dane sprzedawcy i nabywcy, ceny i sumy z chwili wystawienia, a nie odwołania do firmy i katalogu.
-- **PDF powstaje na żądanie.** Układa go [`invoice_document`](src/billing/invoice_pdf.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf).
+- **PDF powstaje na żądanie.** Układa go [`document`](src/billing/invoice_pdf.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf).
 
 ## Czego nie ma
 

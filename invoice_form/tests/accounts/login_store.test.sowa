@@ -1,44 +1,44 @@
 // Logowanie bez stron. Strony sprawdza login_controller.test.sowa.
 
-fn with_password(email: String, password: String) -> LoginForm
-  return LoginForm(email: email, password: password, next: "/")
+fn with_password(email: String, password: String) -> accounts.login.LoginForm
+  return accounts.login.LoginForm(email: email, password: password, next: "/")
 
 test Wielkość liter i spacje w adresie nie mają znaczenia
-  log_in(with_password(" Jan@Firma.PL ", "correct horse battery"), random.token(), db) == Session(key: jan_key())
+  log_in(with_password(" Jan@Firma.PL ", "correct horse battery"), random.token(), db) == accounts.login.Session(key: jan_key())
 
 test Złe hasło i brak konta wyglądają tak samo
-  log_in(with_password("jan@firma.pl", "correct horse"), random.token(), db) == WrongLogin
-  log_in(with_password("nikt@firma.pl", "correct horse battery"), random.token(), db) == WrongLogin
-  log_in(with_password("nikt@firma.pl", ""), random.token(), db) == WrongLogin
+  log_in(with_password("jan@firma.pl", "correct horse"), random.token(), db) == accounts.login.WrongLogin
+  log_in(with_password("nikt@firma.pl", "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
+  log_in(with_password("nikt@firma.pl", ""), random.token(), db) == accounts.login.WrongLogin
 
 test Dziesiąta próba jeszcze działa, a przy jedenastej nie pomaga nawet dobre hasło
-  log_in(with_password("jan@firma.pl", "correct horse battery"), jan_key(), db) is Session
-  log_in(with_password("zbyt@firma.pl", "correct horse battery"), jan_key(), db) == TooManyLogins
+  log_in(with_password("jan@firma.pl", "correct horse battery"), jan_key(), db) is accounts.login.Session
+  log_in(with_password("zbyt@firma.pl", "correct horse battery"), jan_key(), db) == accounts.login.TooManyLogins
 
 test Gdy hasło zmieniło się w trakcie logowania, sesja nie powstaje
-  log_in(with_password("zmiana@firma.pl", "correct horse battery"), jan_key(), db) == WrongLogin
+  log_in(with_password("zmiana@firma.pl", "correct horse battery"), jan_key(), db) == accounts.login.WrongLogin
 
 test Tekst, który nie może być adresem albo hasłem, nie trafia do bazy
   // Atrapa nie zna adresu ktos@firma.pl, więc pytanie o niego kończy się błędem bazy.
-  log_in(with_password("", "correct horse battery"), random.token(), db) == WrongLogin
-  log_in(with_password("jan", "correct horse battery"), random.token(), db) == WrongLogin
-  log_in(with_password("ktos@firma.pl", letters(201)), random.token(), db) == WrongLogin
+  log_in(with_password("", "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
+  log_in(with_password("jan", "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
+  log_in(with_password("ktos@firma.pl", letters(201)), random.token(), db) == accounts.login.WrongLogin
   log_in(with_password("ktos@firma.pl", letters(200)), random.token(), db) is postgres.QueryFailed
-  log_in(with_password("a@" + letters(196) + ".pl", "correct horse battery"), random.token(), db) == WrongLogin
+  log_in(with_password("a@" + letters(196) + ".pl", "correct horse battery"), random.token(), db) == accounts.login.WrongLogin
   log_in(with_password("a@" + letters(195) + ".pl", "correct horse battery"), random.token(), db) is postgres.QueryFailed
 
 test Bez ważnego klucza nikt nie jest zalogowany
-  find_person(ola_key(), db) == Person(id: 2, email: "ola@firma.pl", company: dab())
-  find_person(NoField, db) == LoggedOut
-  find_person("", db) == LoggedOut
-  find_person("abc", db) == LoggedOut
-  find_person(old_key(), db) == LoggedOut
+  find_person(ola_key(), db) == accounts.Person(id: 2, email: "ola@firma.pl", company: dab())
+  find_person(NoField, db) == accounts.login.LoggedOut
+  find_person("", db) == accounts.login.LoggedOut
+  find_person("abc", db) == accounts.login.LoggedOut
+  find_person(old_key(), db) == accounts.login.LoggedOut
 
 test Awaria bazy i zepsuty wiersz to nie to samo co brak sesji
   find_person("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", db) is postgres.QueryFailed
   find_person(odd_key(), db) == BadRow
 
 test Wylogowanie bez sesji też się udaje
-  log_out(NoField, db) == LoggedOut
-  log_out(jan_key(), db) == LoggedOut
+  log_out(NoField, db) == accounts.login.LoggedOut
+  log_out(jan_key(), db) == accounts.login.LoggedOut
   log_out(old_key(), db) is postgres.QueryFailed

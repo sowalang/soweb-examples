@@ -1,22 +1,22 @@
 fn ask_login(request: Request) -> Response
-  return show_login("", asked_page(request), FirstTry)
+  return show_login("", asked_page(request), accounts.login_view.FirstTry)
 
 fn post_login(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
-  form = request.body as LoginForm or LoginForm(email: "", password: "", next: "/")
+  form = request.body as accounts.login.LoginForm or accounts.login.LoginForm(email: "", password: "", next: "/")
   next = form.next as LocalPath or "/"
-  match log_in(form, random.token(), db)
-    Session s     => return Redirect(to: next, cookies: request.cookies with session: s.key)
-    WrongLogin    => return show_login(form.email, next, WrongLogin)
-    TooManyLogins => return show_login(form.email, next, TooManyLogins)
-    StoreError e  => return broken(e, request, LoggedOut, terminal)
+  match accounts.login_store.log_in(form, random.token(), db)
+    accounts.login.Session s     => return Redirect(to: next, cookies: request.cookies with session: s.key)
+    accounts.login.WrongLogin    => return show_login(form.email, next, accounts.login.WrongLogin)
+    accounts.login.TooManyLogins => return show_login(form.email, next, accounts.login.TooManyLogins)
+    StoreError e  => return broken(e, request, accounts.login.LoggedOut, terminal)
 
-fn post_logout(request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
-  match log_out(request.cookies.session, db)
-    LoggedOut    => return Redirect(to: "/", cookies: request.cookies with session: NoField)
+fn post_logout(request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  match accounts.login_store.log_out(request.cookies.session, db)
+    accounts.login.LoggedOut    => return Redirect(to: "/", cookies: request.cookies with session: NoField)
     StoreError e => return broken(e, request, person, terminal)
 
-fn show_login(email: String, next: LocalPath, note: LoginNote) -> Response
-  return Unauthorized(body: page("Zaloguj się", LoggedOut, login_page(email, next, note)))
+fn show_login(email: String, next: LocalPath, note: accounts.login_view.LoginNote) -> Response
+  return Unauthorized(body: page("Zaloguj się", accounts.login.LoggedOut, accounts.login_view.login_page(email, next, note)))
 
 // Wypełniona faktura nie ginie, gdy sesja wygaśnie przed „Wystaw fakturę”: jej pola wracają do formularza.
 fn asked_page(request: Request) -> LocalPath

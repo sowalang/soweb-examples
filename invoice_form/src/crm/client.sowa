@@ -9,4 +9,4 @@ type Client
 
 type ChosenClient = Client | NoClient
 
-fn all_clients() -> List<Client>
+fn all() -> List<Client>
