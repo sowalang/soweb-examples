@@ -2,7 +2,7 @@
 
 Aplikacja webowa z listą klientów: wyszukiwanie, dodawanie, zmiana i usuwanie. Te same akcje może zaproponować AI, a zatwierdza je zalogowana osoba z rolą `Editor`. Serwer dla AI jest z biblioteki [soweb](https://github.com/sowalang/soweb), a połączenie z bazą z [postgres](https://github.com/sowalang/postgres). Cała logika jest w Sowie, a przeglądarka dostaje zwykły HTML i działa bez JavaScriptu.
 
-![Lista klientów z wyszukiwarką](screenshot.png)
+![Lista klientów z wyszukiwarką](assets/screenshot.png)
 
 ## Uruchomienie
 
@@ -64,7 +64,7 @@ Claude działa z nim w Twoim imieniu, ale niczego nie zatwierdzi, nawet gdy masz
 
 Potem napisz np. „zmień Borsukowi e-mail na biuro@borsuk.pl”. Claude od razu szuka klientów, ale każda zmiana trafia tylko na stronę http://127.0.0.1:7777/proposals. Widać tam, czyje AI to proponuje, co jest teraz i co się zmieni:
 
-![Propozycja zmiany e-maila z przyciskami Zatwierdź i Odrzuć](approval.png)
+![Propozycja zmiany e-maila z przyciskami Zatwierdź i Odrzuć](assets/approval.png)
 
 Strona http://127.0.0.1:7777/approvals pokazuje 100 ostatnich zatwierdzonych zmian: kto je zaproponował, kto zatwierdził i kiedy.
 
