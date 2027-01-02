@@ -37,6 +37,7 @@ type Screen
   desc
     `key` to losowy klucz formularza, zob. {issue_invoice}. `found` to najwyżej 150 pierwszych firm, które
     pasują do `search`, a `found_count` mówi, ile ich jest wszystkich.
+  seller: Company
   key: String
   tab: Tab
   client: ChosenClient

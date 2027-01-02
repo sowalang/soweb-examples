@@ -1,0 +1,15 @@
+desc Firma, która wystawia faktury.
+
+type CompanyId = Int(value >= 1)
+
+type Nip = String(len(value) == 10 && only_digits(value) && nip_checksum_ok(value))
+  desc 10 cyfr bez kresek, z poprawną sumą kontrolną.
+
+type Company
+  id: CompanyId
+  name: String
+  address: String
+  nip: Nip
+
+fn nip_text(nip: Nip) -> String
+  example nip_text("0000000017") == "000-00-00-017"

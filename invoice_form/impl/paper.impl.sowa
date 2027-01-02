@@ -1,4 +1,4 @@
-fn paper(title: String, note: String, buyer: ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html
+fn paper(title: String, note: String, seller: Company, buyer: ChosenClient, items: List<Item>, totals: Totals, payment: String) -> Html
   rows = items.map(i => html"
     <tr id="paper-{i.product_id}"><td>{i.name}</td><td>{i.quantity} {i.unit}</td><td>{money(i.price * i.quantity)}</td></tr>
     ")
@@ -9,7 +9,7 @@ fn paper(title: String, note: String, buyer: ChosenClient, items: List<Item>, to
         <span>{note}</span>
       </div>
       <div class="sides">
-        <div><h2>Sprzedawca</h2><p><strong>Rowerownia Pod Dębem</strong><br>Rowerowa 7, Toruń<br>NIP 000-00-00-000</p></div>
+        <div><h2>Sprzedawca</h2><p><strong>{seller.name}</strong><br>{seller.address}<br>NIP {nip_text(seller.nip)}</p></div>
         <div><h2>Nabywca</h2>{paper_client(buyer)}</div>
       </div>
       <table>

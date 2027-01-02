@@ -1,6 +1,6 @@
 # invoice_form: faktury w PostgreSQL
 
-Mały, cały moduł na [soweb](https://github.com/sowalang/soweb#ekran-w-przeglądarce): formularz faktury z podpowiedziami i zakładkami, numer, lista i PDF pod stałym adresem. **Ekran formularza liczą te same funkcje na serwerze i w przeglądarce.**
+Mały, cały moduł na [soweb](https://github.com/sowalang/soweb#ekran-w-przeglądarce): formularz faktury z podpowiedziami i zakładkami, numer, lista i PDF pod stałym adresem. Każdy się loguje i widzi tylko faktury swojej firmy. **Ekran formularza liczą te same funkcje na serwerze i w przeglądarce.**
 
 ![Formularz faktury: po lewej szukanie nabywcy, po prawej podgląd](screenshot.png)
 
@@ -14,14 +14,31 @@ export INVOICE_FORM_DB_LOGIN="jan:hasło"
 sowa build --target js --only change,show invoice_form
 cp invoice_form/.sowa/app.js invoice_form/.sowa/libs/soweb-0.3.0/impl/browser/soweb.js invoice_form/impl/public/
 sowa build --native invoice_form
-SOWA_MAX_REQUEST_SECONDS=10 invoice_form/.sowa/app
+invoice_form/.sowa/app company 000-00-00-017 "Rowerownia Pod Dębem" "Rowerowa 7, Toruń"
+invoice_form/.sowa/app user ty@firma.pl 000-00-00-017
+invoice_form/.sowa/app
 ```
 
-Strona jest pod http://127.0.0.1:7811. Tabele tworzy sam program. Gdy baza nie odpowiada, kończy się od razu z powodem w terminalu.
+`company` zapisuje firmę, która wystawia faktury, a `user` zakłada konto i raz pokazuje wylosowane hasło. Zaloguj się nim na http://127.0.0.1:7811.
 
-`SOWA_MAX_REQUEST_SECONDS=10` to najdłuższy czas jednej odpowiedzi. Bez tego strona czeka bez końca, gdy baza przyjmie pytanie i zamilknie.
+Tabele tworzy sam program. Gdy baza nie odpowiada, kończy się od razu z powodem w terminalu. Baza z wersji bez logowania nie pasuje, bo jej faktury nie mają firmy: zrób nową.
 
 Firmy, NIP-y i ceny są zmyślone.
+
+## Firmy i konta
+
+| Polecenie | Co robi |
+| --- | --- |
+| `company NIP NAZWA ADRES` | zapisuje firmę; dla istniejącego NIP-u zmienia nazwę i adres |
+| `user E-MAIL NIP` | zakłada konto w tej firmie; dla istniejącego adresu ustawia firmę i nowe hasło |
+| `delete-user E-MAIL` | usuwa konto |
+
+Serwer może wtedy działać. Nowe hasło i usunięcie konta od razu kończą wszystkie sesje tej osoby.
+
+- **Cudzej faktury nie da się otworzyć.** `find_invoice` w [src/store.sowa](src/store.sowa) przyjmuje firmę i ma w wyniku warunek, że faktura jest od niej. Cudza faktura to dla strony to samo co brak faktury: 404.
+- **Firma pochodzi z konta, a nie z formularza.** Nie ma pola, w którym dałoby się podać inną.
+- **Sesja może wygasnąć w trakcie pisania.** Po zalogowaniu wraca ten sam, wypełniony formularz.
+- **Hasła i sesje są w bazie tylko jako skróty.** Logowanie jest w [src/login.sowa](src/login.sowa), a konta w [src/people.sowa](src/people.sowa). To kod tej aplikacji, a nie frameworka.
 
 ## Formularz
 
@@ -36,19 +53,22 @@ Zdarzeniem jest zwykły formularz, więc strona działa też bez JavaScriptu, a 
 | Adres | Co robi |
 | --- | --- |
 | `POST /issue` | wystawia fakturę i przechodzi na jej stronę |
-| `/invoices` | lista, po 50 od najnowszej |
+| `/invoices` | faktury Twojej firmy, po 50 od najnowszej |
 | `/invoices/7` | strona faktury |
 | `/invoices/7/pdf` | ta sama faktura jako PDF |
 
 - **Niepełnej faktury nie da się zapisać.** [`invoice_data`](src/invoice.sowa) robi z ekranu `InvoiceData` albo mówi, czego brakuje. Zapis w [src/store.sowa](src/store.sowa) przyjmuje tylko `InvoiceData`.
-- **Numery nie mają dziur.** Numer i faktura powstają w jednym zapytaniu, więc nieudany zapis nie zużywa numeru. Każdy rok liczy się od 1.
+- **Numery nie mają dziur.** Numer i faktura powstają w jednym zapytaniu, więc nieudany zapis nie zużywa numeru. Każda firma i każdy rok liczą się od 1.
 - **Jeden formularz to jedna faktura.** Formularz ma losowy klucz. Podwójne kliknięcie albo ponowienie po zerwanym połączeniu prowadzi do tej samej faktury, a nie do drugiej.
-- **Wystawiona faktura się nie zmienia.** W bazie są nazwa i adres nabywcy, ceny i sumy z chwili wystawienia, a nie odwołania do katalogu.
+- **Wystawiona faktura się nie zmienia.** W bazie są dane sprzedawcy i nabywcy, ceny i sumy z chwili wystawienia, a nie odwołania do firmy i katalogu.
 - **PDF powstaje na żądanie.** Układa go [`invoice_document`](src/document.sowa), a plik robi biblioteka [pdf](https://github.com/sowalang/pdf).
 
 ## Czego nie ma
 
-- **Logowania.** Każdy, kto otworzy stronę, widzi wszystkie faktury, więc serwer słucha tylko na tym komputerze. Logowanie jest w przykładzie [clients](../clients/).
+- **HTTPS i publicznego adresu.** Serwer słucha tylko na tym komputerze.
+- **Ról i jednej osoby w kilku firmach.** Każde konto może wystawiać faktury. Role są w przykładzie [clients](../clients/).
+- **Zmiany hasła na stronie.** Nowe hasło robi polecenie `user`.
+- **Limitu prób dla komputera.** Po 10 próbach w ciągu 15 minut logowanie na dany adres e-mail jest zablokowane, także z dobrym hasłem. Kto zna czyjś adres, może więc zablokować mu logowanie. Osób już zalogowanych to nie dotyczy.
 - **Korekt, usuwania i oznaczania jako zapłacone.**
 - **Klientów i produktów w bazie.** Są w kodzie, w [src/data.sowa](src/data.sowa).
 

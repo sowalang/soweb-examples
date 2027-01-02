@@ -3,21 +3,97 @@ type ListQuery
 
 fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
   match create_tables(db)
-    TablesReady =>
+    TablesReady  => run(read_command(terminal.args()), db, web, random, terminal)
+    StoreError e => stop(reason(e), terminal)
+
+fn run(command: Command, db: Tcp, web: Server, random: Random, terminal: Terminal)
+  match command
+    StartServer =>
       catalog = Catalog(clients: all_clients(), products: all_products())
       web.serve(request => handle(request, catalog, db, random, terminal))
-    StoreError e =>
-      terminal.write_error(reason(e) + "\n")
-      terminal.exit(1)
+    SaveCompany c  => add_company(c.data, db, terminal)
+    SavePerson p   => add_person(p.email, p.nip, db, random, terminal)
+    DeletePerson p => remove_person(p.email, db, terminal)
+    WrongCompany   => stop("NIP musi mieć 10 cyfr i poprawną sumę kontrolną, a nazwa i adres od 1 do 200 znaków z fontu faktury, więc bez emoji.", terminal)
+    WrongPerson    => stop("Zły adres e-mail albo NIP.", terminal)
+    UnknownCommand => stop("Użycie:\n  company NIP NAZWA ADRES\n  user E-MAIL NIP-FIRMY\n  delete-user E-MAIL", terminal)
+
+fn add_company(data: CompanyData, db: Tcp, terminal: Terminal)
+  match save_company(data, db)
+    Company c    => terminal.write(c.name + ", " + c.address + ", NIP " + nip_text(c.nip) + ": zapisano.\n")
+    StoreError e => stop(reason(e), terminal)
+
+// Hasło losuje program, więc nie zostaje w historii terminala i zawsze jest długie.
+fn add_person(email: Email, nip: Nip, db: Tcp, random: Random, terminal: Terminal)
+  match find_company(nip, db)
+    NoCompany    => stop("Nie ma firmy z tym NIP-em. Załóż ją: company NIP NAZWA ADRES", terminal)
+    StoreError e => stop(reason(e), terminal)
+    Company company =>
+      password = random.token()
+      match save_person(email, company, password, random.token(), db)
+        StoreError e => stop(reason(e), terminal)
+        Person p =>
+          terminal.write(p.email + " wystawia faktury jako " + company.name + " i ma nowe hasło:\n" + password + "\nDrugi raz go nie zobaczysz.\n")
+
+fn remove_person(email: String, db: Tcp, terminal: Terminal)
+  match delete_person(email, db)
+    PersonDeleted => terminal.write("Usunięto konto " + email + ".\n")
+    NoPerson      => stop("Nie ma konta " + email + ".", terminal)
+    StoreError e  => stop(reason(e), terminal)
+
+fn stop(text: String, terminal: Terminal)
+  terminal.write_error(text + "\n")
+  terminal.exit(1)
 
 fn handle(request: Request, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  if request.method == Post && segments(request.path) == ["login"]
+    return post_login(request, db, random, terminal)
+  match find_person(request.cookies.session, db)
+    Person p     => return handle_person(request, p, catalog, db, random, terminal)
+    LoggedOut    => return ask_login("", asked_page(request), FirstTry)
+    StoreError e => return broken(e, request, LoggedOut, terminal)
+
+fn handle_person(request: Request, person: Person, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
   match request.method, segments(request.path)
-    Get,  []                      => return Ok(body: form_page(with_key(load(request.query, catalog), random)))
-    Post, ["issue"]               => return issue(request.body, catalog, db, random, terminal)
-    Get,  ["invoices"]            => return get_list(request.query, db, terminal)
-    Get,  ["invoices", id]        => return get_invoice(id, db, terminal)
-    Get,  ["invoices", id, "pdf"] => return get_file(id, db, terminal)
-    _ => return not_found()
+    Get,  []                      => return Ok(body: form_page(with_key(load(request.query, person.company, catalog), random), person))
+    Post, ["issue"]               => return issue(request, person, catalog, db, random, terminal)
+    Get,  ["invoices"]            => return get_list(request, person, db, terminal)
+    Get,  ["invoices", id]        => return get_invoice(id, request, person, db, terminal)
+    Get,  ["invoices", id, "pdf"] => return get_file(id, request, person, db, terminal)
+    Get,  ["login"]               => return Redirect(to: "/", cookies: request.cookies)
+    Post, ["logout"]              => return post_logout(request, person, db, terminal)
+    _ => return not_found(person)
+
+// ---------- logowanie ----------
+
+fn post_login(request: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
+  form = request.body as LoginForm or LoginForm(email: "", password: "", next: "/")
+  next = form.next as LocalPath or "/"
+  match log_in(form, random.token(), db)
+    Session s     => return Redirect(to: next, cookies: request.cookies with session: s.key)
+    WrongLogin    => return ask_login(form.email, next, WrongLogin)
+    TooManyLogins => return ask_login(form.email, next, TooManyLogins)
+    StoreError e  => return broken(e, request, LoggedOut, terminal)
+
+fn post_logout(request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
+  match log_out(request.cookies.session, db)
+    LoggedOut    => return Redirect(to: "/", cookies: request.cookies with session: NoField)
+    StoreError e => return broken(e, request, person, terminal)
+
+fn ask_login(email: String, next: LocalPath, note: LoginNote) -> Response
+  return Unauthorized(body: page("Zaloguj się", LoggedOut, login_page(email, next, note)))
+
+// Wypełniona faktura nie ginie, gdy sesja wygaśnie przed „Wystaw fakturę”: jej pola wracają do formularza.
+fn asked_page(request: Request) -> LocalPath
+  match request.method, segments(request.path)
+    Post, ["issue"] => return "/?" + request.body
+    Get, _ =>
+      if request.query == ""
+        return request.path as LocalPath or "/"
+      return request.path + "?" + request.query as LocalPath or "/"
+    _ => return "/"
+
+// ---------- faktury ----------
 
 fn with_key(screen: Screen, random: Random) -> Screen
   if screen.key == ""
@@ -25,45 +101,52 @@ fn with_key(screen: Screen, random: Random) -> Screen
   return screen
 
 // Po zapisie jest przekierowanie, więc odświeżenie strony niczego nie wystawi.
-fn issue(body: String, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
-  screen = with_key(load(body, catalog), random)
-  data = invoice_data(screen) as InvoiceData or return Ok(body: form_page(screen))
+fn issue(request: Request, person: Person, catalog: Catalog, db: Tcp, random: Random, terminal: Terminal) -> Response
+  screen = with_key(load(request.body, person.company, catalog), random)
+  data = invoice_data(screen) as InvoiceData or return Ok(body: form_page(screen, person))
   match issue_invoice(data, screen.key, db)
-    Invoice i    => return Redirect(to: "/invoices/" + to_string(i.id))
-    StoreError e => return broken(e, "Cofnij i naciśnij „Wystaw fakturę” jeszcze raz. Nawet gdyby ta faktura już się zapisała, nie wystawi się drugi raz.", terminal)
+    Invoice i    => return Redirect(to: "/invoices/" + to_string(i.id), cookies: request.cookies)
+    StoreError e => return broken(e, request, person, terminal)
 
-fn get_list(query: String, db: Tcp, terminal: Terminal) -> Response
-  asked = query as ListQuery or return not_found()
-  match find_invoices(asked.before as InvoiceId or Newest, db)
-    InvoiceList list => return Ok(body: page("Faktury", list_page(list)))
-    StoreError e     => return broken(e, "Spróbuj za chwilę.", terminal)
+fn get_list(request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
+  asked = request.query as ListQuery or return not_found(person)
+  match find_invoices(asked.before as InvoiceId or Newest, person.company, db)
+    InvoiceList list => return Ok(body: page("Faktury", person, list_page(list)))
+    StoreError e     => return broken(e, request, person, terminal)
 
-fn get_invoice(text: String, db: Tcp, terminal: Terminal) -> Response
-  id = parse_int(text) as InvoiceId or return not_found()
-  match find_invoice(id, db)
-    Invoice i    => return Ok(body: page("Faktura " + i.number, invoice_page(i)))
-    NoInvoice    => return not_found()
-    StoreError e => return broken(e, "Spróbuj za chwilę.", terminal)
+fn get_invoice(text: String, request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as InvoiceId or return not_found(person)
+  match find_invoice(id, person.company, db)
+    Invoice i    => return Ok(body: page("Faktura " + i.number, person, invoice_page(i)))
+    NoInvoice    => return not_found(person)
+    StoreError e => return broken(e, request, person, terminal)
 
-fn get_file(text: String, db: Tcp, terminal: Terminal) -> Response
-  id = parse_int(text) as InvoiceId or return not_found()
-  match find_invoice(id, db)
-    Invoice i    => return invoice_file(i)
-    NoInvoice    => return not_found()
-    StoreError e => return broken(e, "Spróbuj za chwilę.", terminal)
+fn get_file(text: String, request: Request, person: Person, db: Tcp, terminal: Terminal) -> Response
+  id = parse_int(text) as InvoiceId or return not_found(person)
+  match find_invoice(id, person.company, db)
+    Invoice i    => return invoice_file(i, person)
+    NoInvoice    => return not_found(person)
+    StoreError e => return broken(e, request, person, terminal)
 
-fn invoice_file(invoice: Invoice) -> Response
-  content = pdf.render(invoice_document(invoice)) as Bytes or return InternalServerError(body: message("Nie udało się zrobić pliku PDF.", ""))
+fn invoice_file(invoice: Invoice, person: Person) -> Response
+  content = pdf.render(invoice_document(invoice)) as Bytes or return InternalServerError(body: message("Nie udało się zrobić pliku PDF.", "", person))
   return Ok(body: File(name: "Faktura " + join(split(invoice.number, "/"), "-") + ".pdf", content: content))
 
-fn not_found() -> Response
-  return NotFound(body: message("Nie ma takiej strony.", ""))
+// ---------- błędy i strony ----------
 
-fn broken(e: StoreError, advice: String, terminal: Terminal) -> Response
+fn not_found(person: Person) -> Response
+  return NotFound(body: message("Nie ma takiej strony.", "", person))
+
+fn broken(e: StoreError, request: Request, who: Person | LoggedOut, terminal: Terminal) -> Response
   terminal.write_error(reason(e) + "\n")
   match e
-    TcpError => return Unavailable(body: message("Baza danych nie odpowiada.", advice))
-    _ => return InternalServerError(body: message("Baza danych nie działa.", advice))
+    TcpError => return Unavailable(body: message("Baza danych nie odpowiada.", advice(request), who))
+    _ => return InternalServerError(body: message("Baza danych nie działa.", advice(request), who))
+
+fn advice(request: Request) -> String
+  if segments(request.path) == ["issue"]
+    return "Cofnij i naciśnij „Wystaw fakturę” jeszcze raz. Nawet gdyby ta faktura już się zapisała, nie wystawi się drugi raz."
+  return "Spróbuj za chwilę."
 
 fn reason(e: StoreError) -> String
   match e
@@ -71,24 +154,12 @@ fn reason(e: StoreError) -> String
     postgres.QueryFailed q => return "baza odmówiła: " + q.code + " " + q.message
     BadRow => return "tabela w bazie ma inne kolumny albo błędne dane"
 
-fn message(text: String, advice: String) -> Html
-  return page(text, html"<main class='list'><h1>{text}</h1><p>{advice}</p><nav><a href='/'>Nowa faktura</a> <a href='/invoices'>Wszystkie faktury</a></nav></main>")
+fn message(text: String, advice: String, who: Person | LoggedOut) -> Html
+  return page(text, who, html"<main class='list'><h1>{text}</h1><p>{advice}</p></main>")
 
-fn form_page(screen: Screen) -> Html
-  return page("Nowa faktura", html"
+fn form_page(screen: Screen, person: Person) -> Html
+  return page("Nowa faktura", person, html"
     <script type="module" src="/meter.js"></script>
     {soweb.browser_screen(to_json(screen), show(screen), soweb.Scripts(app: "/app.js", soweb: "/soweb.js"))}
     <output id="meter" aria-live="off"></output>
     ")
-
-fn page(title: String, content: Html) -> Html
-  return html"
-    <!doctype html>
-    <html lang="pl">
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{title}</title>
-    <link rel="stylesheet" href="/style.css">
-    {content}
-    </html>
-    "

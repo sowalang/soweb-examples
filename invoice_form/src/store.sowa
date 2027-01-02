@@ -12,15 +12,16 @@ type InvoiceList
   has_older: Bool
 
 fn create_tables(db: Tcp) -> TablesReady | StoreError
-  desc Tworzy tabele faktur i numerów, jeśli ich nie ma.
+  desc Tworzy tabele firm, osób, logowania, numerów i faktur, jeśli ich nie ma.
 
-fn issue_invoice(data: InvoiceData, form: String, db: Tcp) -> Invoice | StoreError
+fn issue_invoice(data: InvoiceData, form: String, db: Tcp) -> Invoice(value.data.seller.id == data.seller.id) | StoreError
   desc
-    Zapisuje fakturę z dzisiejszą datą i następnym numerem w roku, bez dziur i powtórzeń. `form` to klucz
-    formularza: ta sama faktura z tego samego formularza wystawia się raz, także po podwójnym kliknięciu
-    i po ponowieniu, gdy baza zerwała połączenie.
+    Zapisuje fakturę z dzisiejszą datą i następnym numerem w roku, bez dziur i powtórzeń. Każda firma ma
+    swoje numery. `form` to klucz formularza: ta sama faktura z tego samego formularza wystawia się raz,
+    także po podwójnym kliknięciu i po ponowieniu, gdy baza zerwała połączenie.
 
-fn find_invoice(id: InvoiceId, db: Tcp) -> Invoice | NoInvoice | StoreError
+fn find_invoice(id: InvoiceId, company: Company, db: Tcp) -> Invoice(value.data.seller.id == company.id) | NoInvoice | StoreError
+  desc Faktura innej firmy to `NoInvoice`, tak samo jak numer, którego nie ma.
 
-fn find_invoices(before: Before, db: Tcp) -> InvoiceList | StoreError
-  desc Najwyżej 50 faktur wystawionych przed fakturą `before`.
+fn find_invoices(before: Before, company: Company, db: Tcp) -> InvoiceList | StoreError
+  desc Najwyżej 50 faktur tej firmy wystawionych przed fakturą `before`. Gdyby baza oddała cudzą, wynik to `BadRow`.

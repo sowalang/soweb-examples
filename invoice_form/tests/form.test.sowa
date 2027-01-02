@@ -2,14 +2,14 @@ fn catalog() -> Catalog
   return Catalog(clients: all_clients(), products: all_products())
 
 fn start() -> Screen
-  return load("", catalog())
+  return load("", sowa(), catalog())
 
 fn after(query: String) -> String
-  return to_string(show(load(query, catalog())))
+  return to_string(show(load(query, sowa(), catalog())))
 
 // Co pokaże przeglądarka, gdy zacznie od ekranu `before`: to samo co serwer albo pytanie do serwera.
 fn browser(before: String, query: String) -> String
-  answer = change(load(before, catalog()), query)
+  answer = change(load(before, sowa(), catalog()), query)
   match answer
     AskServer => return "AskServer"
     Screen s  => return to_string(show(s))
@@ -85,6 +85,6 @@ test Klucz formularza zostaje w nim po każdej zmianie
   contains(browser(before, "search=zuraw+lodz"), "name=\"key\" value=\"k1\"") == true
 
 test Termin płatności spoza zakresu wraca do 14 dni
-  load("days=365", catalog()).days == 365
-  load("days=366", catalog()).days == 14
-  load("days=-1", catalog()).days == 14
+  load("days=365", sowa(), catalog()).days == 365
+  load("days=366", sowa(), catalog()).days == 14
+  load("days=-1", sowa(), catalog()).days == 14

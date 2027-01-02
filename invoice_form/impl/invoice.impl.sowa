@@ -6,7 +6,7 @@ fn invoice_data(screen: Screen) -> InvoiceData | Missing
     if item.quantity == 0
       return WrongQuantity(product: item.name)
   sold = items(screen.lines) as List<SoldItem>(len(value) >= 1) or return MissingItems
-  return InvoiceData(buyer: buyer, items: sold, payment: screen.payment, days: screen.days, totals: totals(screen.lines))
+  return InvoiceData(seller: screen.seller, buyer: buyer, items: sold, payment: screen.payment, days: screen.days, totals: totals(screen.lines))
 
 fn items(lines: List<Line>) -> List<Item>
   return lines.map(l => Item(product_id: l.product.id, name: l.product.name, quantity: amount(l.quantity), unit: l.product.unit, price: l.product.price))
