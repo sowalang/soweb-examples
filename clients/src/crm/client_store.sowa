@@ -1,0 +1,9 @@
+desc Klienci w bazie.
+
+fn find_all(search: String, db: Tcp) -> List<crm.Client>(len(value) <= 100) | StoreError
+  desc Klienci, którzy mają ten tekst w nazwie albo w NIP-ie, po nazwie. Pusty tekst to wszyscy.
+
+fn find(id: crm.client.ClientId, db: Tcp) -> crm.Client | crm.client.NoClient | StoreError
+
+fn perform(action: crm.client.Action, db: Tcp) -> crm.Client | crm.client.NoClient | crm.client.NipTaken | StoreError
+  desc Jedyne miejsce, które zmienia dane. Zwraca klienta po zmianie, a po usunięciu tego usuniętego.

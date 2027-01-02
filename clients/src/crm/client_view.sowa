@@ -1,0 +1,10 @@
+desc Strony z klientami. Przyciski, które coś zmieniają, widzi tylko `Editor`.
+
+type FormTarget = NewClient | OldClient(id: crm.client.ClientId)
+  desc Czyj to formularz: nowego klienta czy już zapisanego.
+
+fn list_page(clients: List<crm.Client>, search: String, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(list_page(clients, search, who)), "<script")
+
+fn form_page(target: FormTarget, form: crm.client.ClientForm, errors: List<crm.client.FieldError>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(form_page(target, form, errors, who)), "<script")

@@ -1,0 +1,2 @@
+test Za dużo prób ma własny komunikat
+  contains(to_string(login_page("", [accounts.login.TooManyLogins])), "za 15 minut") == true

@@ -1,0 +1,23 @@
+fn ai_key_page(who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Klucz dla AI", who, ai_key_content())
+
+fn new_key_page(key: String, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Nowy klucz dla AI", who, new_key_content(key))
+
+fn ai_key_content() -> Html
+  return html"
+    <p>Z tym kluczem Claude działa w Twoim imieniu: szuka klientów i proponuje zmiany. Zatwierdza je człowiek.</p>
+    <p>Nowy klucz zastępuje poprzedni.</p>
+    <div class="search">
+      <form method="post" action="/ai-key"><button>Zrób nowy klucz</button></form>
+      <form method="post" action="/ai-key/delete"><button class="danger">Usuń klucz</button></form>
+    </div>
+    "
+
+fn new_key_content(key: String) -> Html
+  return html"
+    <p>Skopiuj klucz teraz, bo drugi raz go nie zobaczysz:</p>
+    <pre>{key}</pre>
+    <p>Tak podłączysz Claude Code:</p>
+    <pre>claude mcp add --transport http clients http://127.0.0.1:7777/mcp --header "Authorization: Bearer {key}"</pre>
+    "

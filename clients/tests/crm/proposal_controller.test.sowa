@@ -1,0 +1,48 @@
+test Lista propozycji prowadzi do każdej z nich
+  html = text(handle(get_page("/proposals", ""), db, terminal))
+  contains(html, "<a href=\"/proposals/1\">Dodać klienta: Sowa</a>") == true
+  contains(html, "<a href=\"/proposals/3\">Usunąć klienta nr 1</a>") == true
+
+test Propozycja pokazuje, co jest teraz i co się zmieni
+  html = text(handle(get_page("/proposals/2", ""), db, terminal))
+  contains(html, "<td>Lis &amp; Syn</td><td>Sowa</td>") == true
+  contains(html, "action=\"/proposals/2/approve\"") == true
+  contains(html, "action=\"/proposals/2/reject\"") == true
+  contains(text(handle(get_page("/proposals/1", ""), db, terminal)), "<td></td><td>Sowa</td>") == true
+  contains(text(handle(get_page("/proposals/3", ""), db, terminal)), "<td>Lis &amp; Syn</td><td></td>") == true
+
+test Człowiek zatwierdza albo odrzuca
+  handle(send_form("/proposals/1/approve", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
+  handle(send_form("/proposals/2/approve", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
+  handle(send_form("/proposals/3/approve", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
+  handle(send_form("/proposals/1/reject", ""), db, terminal) == Redirect(to: "/proposals", cookies: cookies(jan_key()))
+
+test Zatwierdzenie zapisuje, kto to zrobił
+  // Atrapa nie zna zatwierdzenia propozycji nr 8, więc brak tego zapytania byłby tu widoczny jako przekierowanie.
+  handle(send_form("/proposals/8/approve", ""), db, terminal) is InternalServerError
+
+test Zatwierdzona propozycja mówi, kto ją zaproponował, kto zatwierdził i kiedy
+  html = text(handle(sent_by(get_page("/approvals", ""), ola_key()), db, terminal))
+  contains(html, "<td>Zmienić klienta nr 1: Sowa</td><td>ola@firma.pl</td><td>jan@firma.pl</td><td>2026-09-27 10:05:07</td>") == true
+  contains(to_string(crm.proposal_view.approvals_page([], jan())), "Nikt jeszcze niczego nie zatwierdził.") == true
+  contains(text(handle(get_page("/proposals/2", ""), db, terminal)), "w imieniu: ola@firma.pl") == true
+
+test Zajęty NIP zatrzymuje zatwierdzenie i zostawia propozycję
+  r = handle(send_form("/proposals/5/approve", ""), db, terminal)
+  r is BadRequest
+  contains(text(r), crm.client.error_message(crm.client.NipTaken)) == true
+  contains(text(r), "action=\"/proposals/5/reject\"") == true
+
+test Propozycję dla klienta, którego nie ma, można tylko odrzucić
+  html = text(handle(get_page("/proposals/4", ""), db, terminal))
+  contains(html, "Tego klienta już nie ma") == true
+  contains(html, "/approve") == false
+  contains(html, "action=\"/proposals/4/reject\"") == true
+  handle(send_form("/proposals/4/approve", ""), db, terminal) is BadRequest
+
+test Propozycja, której nie ma, to 404, a zepsuta to 500
+  handle(get_page("/proposals/9", ""), db, terminal) is NotFound
+  handle(get_page("/proposals/abc", ""), db, terminal) is NotFound
+  handle(send_form("/proposals/9/approve", ""), db, terminal) is NotFound
+  handle(send_form("/proposals/9/reject", ""), db, terminal) is NotFound
+  handle(get_page("/proposals/6", ""), db, terminal) is InternalServerError

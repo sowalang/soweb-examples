@@ -1,0 +1,30 @@
+fn find_owner(authorization: String | NoField, db: Tcp) -> accounts.Person | accounts.login.LoggedOut | StoreError
+  match authorization
+    NoField => return accounts.login.LoggedOut
+    String text =>
+      if not starts_with(text, "Bearer ")
+        return accounts.login.LoggedOut
+      key = drop_prefix(text, "Bearer ")
+      // Klucz to zawsze 32 znaki z `random.token()`, więc o inny tekst nie ma co pytać bazy.
+      if len(key) != 32
+        return accounts.login.LoggedOut
+      match postgres.json(try postgres.query(ai_key_sql(), [key], db)) as List<accounts.Person> or return BadRow
+        [person] => return person
+        _        => return accounts.login.LoggedOut
+
+fn save(id: accounts.person.PersonId, token: String, db: Tcp) -> AiKeySaved | StoreError
+  try postgres.query(save_ai_key_sql(), [id, token], db)
+  return AiKeySaved
+
+fn delete(id: accounts.person.PersonId, db: Tcp) -> AiKeyDeleted | StoreError
+  try postgres.query(delete_ai_key_sql(), [id], db)
+  return AiKeyDeleted
+
+fn ai_key_sql() -> String
+  return "select p.id, p.email, p.role from ai_keys k join people p on p.id = k.person_id where k.key_hash = sha256(convert_to($1, 'UTF8'))"
+
+fn save_ai_key_sql() -> String
+  return "insert into ai_keys (person_id, key_hash) values ($1, sha256(convert_to($2, 'UTF8'))) on conflict (person_id) do update set key_hash = excluded.key_hash"
+
+fn delete_ai_key_sql() -> String
+  return "delete from ai_keys where person_id = $1"

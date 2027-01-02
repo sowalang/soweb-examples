@@ -1,0 +1,12 @@
+desc Co robią adresy propozycji. Same adresy są w {handle}.
+
+fn get_proposals(person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+
+fn get_proposal(id: String, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+
+fn get_approvals(person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+
+fn post_approve(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  desc Gdy akcja się nie uda, wraca na stronę propozycji z powodem, a propozycja dalej czeka.
+
+fn post_reject(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response

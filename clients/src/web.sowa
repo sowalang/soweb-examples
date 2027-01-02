@@ -1,4 +1,4 @@
-desc Adresy aplikacji: z żądania robi ekran albo akcję.
+desc Żądanie, odpowiedź i strony błędów, wspólne dla wszystkich adresów.
 
 type Request
   method: Method
@@ -27,15 +27,13 @@ type Response = Ok(body: Page) | Redirect(to: String(starts_with(value, "/")), c
   | Unauthorized(body: String) | Forbidden(body: Html | String) | NotFound(body: Page) | MethodNotAllowed(allow: List<Method>)
   | InternalServerError(body: Page) | Unavailable(body: Page)
 
-fn main(db: Tcp, web: Server, random: Random, terminal: Terminal)
-  desc
-    Tworzy tabele i uruchamia serwer. Po `--` można założyć albo usunąć konto, zob. {read_command}.
-    Gdy baza nie odpowiada, kończy się z błędem.
+fn to_login(request: Request) -> Response
+  desc Odsyła do formularza logowania.
 
-fn handle_all(req: Request, db: Tcp, random: Random, terminal: Terminal) -> Response
-  desc Logowanie, wylogowanie i klucz dla AI. Resztę żądań oddaje do {handle}, które nie dostaje `random`.
+fn only_editor(person: accounts.Person) -> Response
+  desc Odmowa dla osoby, która może tylko oglądać.
 
-fn handle(req: Request, db: Tcp, terminal: Terminal) -> Response
-  desc
-    Obsługuje jedno żądanie. Bez logowania odsyła do `/login`, a AI bez klucza dostaje 401. Zmienić coś
-    może tylko `Editor`. Powód błędu bazy trafia tylko do terminala, a nie na stronę.
+fn not_found(person: accounts.Person) -> Response
+
+fn broken(e: StoreError, who: accounts.Person | accounts.login.LoggedOut, terminal: Terminal) -> Response
+  desc Strona, gdy zawiodła baza. Powód trafia tylko do terminala.

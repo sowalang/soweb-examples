@@ -1,0 +1,2 @@
+test Narzędzie spoza listy nic nie robi
+  read_tool("delete_all", "{}") == WrongArguments(message: "Nie ma narzędzia delete_all.")

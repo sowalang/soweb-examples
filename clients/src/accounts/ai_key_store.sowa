@@ -1,0 +1,13 @@
+desc Klucze dla AI w bazie. Każda osoba ma najwyżej jeden.
+
+type AiKeyChange = AiKeySaved | AiKeyDeleted
+
+fn find_owner(authorization: String | NoField, db: Tcp) -> accounts.Person | accounts.login.LoggedOut | StoreError
+  desc W czyim imieniu działa AI, które wysłało ten nagłówek: `Bearer` i klucz. Klucz sesji tu nie pasuje.
+
+fn save(id: accounts.person.PersonId, token: String, db: Tcp) -> AiKeySaved | StoreError
+  desc
+    Od teraz AI, które poda `token`, działa w imieniu tej osoby. Poprzedni klucz przestaje działać.
+    `token` to `random.token()`. W bazie jest tylko jego skrót, więc pokazać go można tylko raz.
+
+fn delete(id: accounts.person.PersonId, db: Tcp) -> AiKeyDeleted | StoreError

@@ -1,0 +1,9 @@
+desc Konta w bazie, w tabeli `people`. Zakłada je polecenie w terminalu, zob. {read_command}.
+
+fn save(email: Email, role: accounts.person.Role, password: String, token: String, db: Tcp) -> accounts.Person | StoreError
+  desc
+    Zakłada konto albo zmienia hasło i rolę istniejącego. Po zmianie trzeba zalogować się od nowa
+    i zrobić nowy klucz dla AI. Oba teksty, `password` i `token`, to `random.token()`.
+
+fn delete(email: String, db: Tcp) -> accounts.Person | accounts.person.NoPerson | StoreError
+  desc Usuwa konto. Zalogowana osoba od razu traci dostęp, a jej AI też.

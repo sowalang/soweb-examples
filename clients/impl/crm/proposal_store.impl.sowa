@@ -1,0 +1,82 @@
+type StoredProposal
+  id: crm.proposal.ProposalId
+  action: String
+  proposed_by: String
+
+type StoredApproval
+  id: crm.proposal.ProposalId
+  action: String
+  proposed_by: String
+  approved_by: String
+  approved_at: DateTime
+
+type StoredAction
+  action: crm.client.Action
+
+fn save(action: crm.client.Action, by: accounts.Person, db: Tcp) -> crm.Proposal | crm.client.NoClient | StoreError
+  match action
+    crm.client.AddClient      => return try save_proposal(action, by, db)
+    crm.client.ChangeClient a => try crm.client_store.find(a.id, db)
+    crm.client.DeleteClient a => try crm.client_store.find(a.id, db)
+  return try save_proposal(action, by, db)
+
+fn find_waiting(db: Tcp) -> List<crm.Proposal>(len(value) <= 100) | StoreError
+  return try read_proposals(try postgres.query(waiting_sql(), [], db))
+
+fn find(id: crm.proposal.ProposalId, db: Tcp) -> crm.Proposal | crm.proposal.NoProposal | StoreError
+  return try only_proposal(try postgres.query(proposal_sql(), [id], db))
+
+// Najpierw akcja, potem zapis, kto ją zatwierdził. Gdy dwie osoby klikną naraz, zostaje pierwsza,
+// a druga akcja niczego nie zepsuje: NIP jest jeden, zmiana daje to samo, a usuniętego klienta już nie ma.
+fn approve(id: crm.proposal.ProposalId, by: accounts.person.Approver, db: Tcp) -> crm.Client | crm.proposal.NoProposal | crm.client.NoClient | crm.client.NipTaken | StoreError
+  proposal = try find(id, db)
+  client = try crm.client_store.perform(proposal.action, db)
+  try postgres.query(approve_sql(), [id, by.email], db)
+  return client
+
+fn find_approved(db: Tcp) -> List<crm.proposal.Approval>(len(value) <= 100) | StoreError
+  stored = postgres.json(try postgres.query(approvals_sql(), [], db)) as List<StoredApproval> or return BadRow
+  var approved = []
+  for s in stored
+    saved = s.action as StoredAction or return BadRow
+    approved = approved + [crm.proposal.Approval(id: s.id, action: saved.action, proposed_by: s.proposed_by, approved_by: s.approved_by, approved_at: s.approved_at)]
+  return approved
+
+fn reject(id: crm.proposal.ProposalId, db: Tcp) -> crm.Proposal | crm.proposal.NoProposal | StoreError
+  return try only_proposal(try postgres.query(reject_sql(), [id], db))
+
+fn save_proposal(action: crm.client.Action, by: accounts.Person, db: Tcp) -> crm.Proposal | StoreError
+  match try read_proposals(try postgres.query(propose_sql(), [to_json(StoredAction(action: action)), by.email], db))
+    [proposal] => return proposal
+    _ => return BadRow
+
+fn only_proposal(rows: postgres.Rows) -> crm.Proposal | crm.proposal.NoProposal | StoreError
+  match try read_proposals(rows)
+    [proposal] => return proposal
+    _ => return crm.proposal.NoProposal
+
+fn read_proposals(rows: postgres.Rows) -> List<crm.Proposal> | StoreError
+  stored = postgres.json(rows) as List<StoredProposal> or return BadRow
+  var proposals = []
+  for s in stored
+    saved = s.action as StoredAction or return BadRow
+    proposals = proposals + [crm.Proposal(id: s.id, action: saved.action, proposed_by: s.proposed_by)]
+  return proposals
+
+fn waiting_sql() -> String
+  return "select id, action, proposed_by from proposals where approved_at is null order by id limit 100"
+
+fn proposal_sql() -> String
+  return "select id, action, proposed_by from proposals where id = $1 and approved_at is null"
+
+fn propose_sql() -> String
+  return "insert into proposals (action, proposed_by) values ($1, $2) returning id, action, proposed_by"
+
+fn approve_sql() -> String
+  return "update proposals set approved_by = $2, approved_at = now() where id = $1 and approved_at is null"
+
+fn reject_sql() -> String
+  return "delete from proposals where id = $1 and approved_at is null returning id, action, proposed_by"
+
+fn approvals_sql() -> String
+  return "select id, action, proposed_by, approved_by, date_trunc('second', approved_at at time zone 'Europe/Warsaw') as approved_at from proposals where approved_at is not null order by proposals.approved_at desc, id desc limit 100"

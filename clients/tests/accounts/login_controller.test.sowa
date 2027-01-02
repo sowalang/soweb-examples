@@ -1,0 +1,14 @@
+test Dobre hasło zaczyna sesję
+  request = sent_by(send_form("/login", "email=Jan%40firma.pl&password=correct+horse+battery"), NoField)
+  handle_all(request, db, random, terminal) == Redirect(to: "/", cookies: cookies(jan_key()))
+
+test Złe hasło wraca na formularz z adresem, ale bez hasła
+  r = handle_all(send_form("/login", "email=jan%40firma.pl&password=tajne-haslo"), db, random, terminal)
+  r is BadRequest
+  contains(text(r), "Zły adres albo hasło.") == true
+  contains(text(r), "value=\"jan@firma.pl\"") == true
+  contains(text(r), "tajne-haslo") == false
+  handle_all(send_form("/login", ""), db, random, terminal) is BadRequest
+
+test Wylogowanie usuwa ciasteczko
+  handle_all(send_form("/logout", ""), db, random, terminal) == Redirect(to: "/login", cookies: cookies(NoField))

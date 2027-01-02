@@ -1,0 +1,38 @@
+test Bez logowania każda strona prowadzi do formularza
+  login = Redirect(to: "/login", cookies: cookies(NoField))
+  for path in ["/", "/clients/1", "/clients/new", "/proposals", "/proposals/1", "/approvals", "/ai-key", "/nie-ma"]
+    handle_all(sent_by(get_page(path, ""), NoField), db, random, terminal) == login
+  for path in ["/clients", "/clients/1", "/clients/1/delete", "/proposals/1/approve", "/proposals/1/reject", "/ai-key", "/ai-key/delete"]
+    handle_all(sent_by(send_form(path, ""), NoField), db, random, terminal) == login
+  text(handle_all(sent_by(get_page("/login", ""), NoField), db, random, terminal)) == text(handle_all(get_page("/login", ""), db, random, terminal))
+
+test Viewer wszystko widzi, ale bez przycisków
+  list = text(handle(sent_by(get_page("/", ""), ola_key()), db, terminal))
+  contains(list, "Liczba klientów: 2") == true
+  contains(list, "/clients/new") == false
+  client = text(handle(sent_by(get_page("/clients/1", ""), ola_key()), db, terminal))
+  contains(client, "<td>Lis &amp; Syn</td>") == true
+  contains(client, "action=\"/clients") == false
+  proposal = text(handle(sent_by(get_page("/proposals/2", ""), ola_key()), db, terminal))
+  contains(proposal, "<td>Lis &amp; Syn</td><td>Sowa</td>") == true
+  contains(proposal, "action=\"/proposals") == false
+
+test Viewer niczego nie zmieni, nawet gdy sam wyśle formularz
+  for path in ["/clients", "/clients/1", "/clients/1/delete", "/proposals/1/approve", "/proposals/1/reject", "/nie-ma"]
+    handle(sent_by(send_form(path, "name=Sowa&nip=1234563218&email=a%40sowa.pl"), ola_key()), db, terminal) is Forbidden
+  r = handle(sent_by(get_page("/clients/new", ""), ola_key()), db, terminal)
+  r is Forbidden
+  contains(text(r), "z rolą Editor") == true
+
+test Nieznana rola w bazie to błąd danych, a nie dostęp
+  handle(sent_by(get_page("/", ""), ewa_key()), db, terminal) is InternalServerError
+  handle(sent_by(use_tool("find_clients", "{\"search\":\"\"}"), ewa_key()), db, terminal) is InternalServerError
+  handle_all(sent_by(get_page("/ai-key", ""), ewa_key()), db, random, terminal) is InternalServerError
+
+test Adres dla AI przyjmuje tylko POST
+  handle(get_page("/mcp", ""), db, terminal) == MethodNotAllowed(allow: [Post])
+
+test Brak bazy to 503, a odmowa bazy i zepsute dane to 500
+  handle(get_page("/", "q=awaria"), db, terminal) is Unavailable
+  handle(get_page("/", "q=nieznane"), db, terminal) is InternalServerError
+  handle(get_page("/", "q=zepsuty"), db, terminal) is InternalServerError

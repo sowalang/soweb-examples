@@ -1,0 +1,59 @@
+type SearchForm
+  q: String
+
+fn get_clients(request: Request, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  search = trim((request.query as SearchForm or SearchForm(q: "")).q)
+  match crm.client_store.find_all(search, db)
+    List clients => return Ok(body: crm.client_view.list_page(clients, search, person))
+    StoreError e => return broken(e, person, terminal)
+
+fn get_new_client(person: accounts.Person) -> Response
+  if not accounts.person.can_edit(person)
+    return only_editor(person)
+  return Ok(body: crm.client_view.form_page(crm.client_view.NewClient, empty_form(), [], person))
+
+fn get_client(id: String, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as crm.client.ClientId or return not_found(person)
+  match crm.client_store.find(number, db)
+    crm.Client c        => return Ok(body: crm.client_view.form_page(crm.client_view.OldClient(id: number), crm.client.ClientForm(name: c.name, nip: c.nip, email: c.email), [], person))
+    crm.client.NoClient => return not_found(person)
+    StoreError e        => return broken(e, person, terminal)
+
+fn post_clients(request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  return post_form(crm.client_view.NewClient, request, editor, db, terminal)
+
+fn post_client(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as crm.client.ClientId or return not_found(editor)
+  return post_form(crm.client_view.OldClient(id: number), request, editor, db, terminal)
+
+fn post_client_delete(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as crm.client.ClientId or return not_found(editor)
+  match crm.client_store.perform(crm.client.DeleteClient(id: number), db)
+    crm.Client          => return Redirect(to: "/", cookies: request.cookies)
+    crm.client.NoClient => return not_found(editor)
+    crm.client.NipTaken => return not_found(editor)
+    StoreError e        => return broken(e, editor, terminal)
+
+// Błędny formularz wraca na ekran z tym, co wpisano. Po zapisie jest przekierowanie,
+// więc odświeżenie strony nie zapisze klienta drugi raz.
+fn post_form(target: crm.client_view.FormTarget, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  form = request.body as crm.client.ClientForm or return wrong_form(target, empty_form(), [], editor)
+  match crm.client.read(form)
+    crm.client.WrongFields w => return wrong_form(target, form, w.errors, editor)
+    crm.client.ClientData data =>
+      match crm.client_store.perform(save_action(target, data), db)
+        crm.Client          => return Redirect(to: "/", cookies: request.cookies)
+        crm.client.NoClient => return not_found(editor)
+        crm.client.NipTaken => return wrong_form(target, form, [crm.client.NipTaken], editor)
+        StoreError e        => return broken(e, editor, terminal)
+
+fn save_action(target: crm.client_view.FormTarget, data: crm.client.ClientData) -> crm.client.Action
+  match target
+    crm.client_view.NewClient   => return crm.client.AddClient(data: data)
+    crm.client_view.OldClient c => return crm.client.ChangeClient(id: c.id, data: data)
+
+fn empty_form() -> crm.client.ClientForm
+  return crm.client.ClientForm(name: "", nip: "", email: "")
+
+fn wrong_form(target: crm.client_view.FormTarget, form: crm.client.ClientForm, errors: List<crm.client.FieldError>, editor: accounts.person.Approver) -> Response
+  return BadRequest(body: crm.client_view.form_page(target, form, errors, editor))

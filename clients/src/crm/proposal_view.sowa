@@ -1,0 +1,11 @@
+desc Strony z propozycjami od AI. Przyciski, które coś zmieniają, widzi tylko `Editor`.
+
+fn list_page(proposals: List<crm.Proposal>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(list_page(proposals, who)), "<script")
+
+fn proposal_page(proposal: crm.Proposal, before: crm.Client | crm.client.NoClient, errors: List<crm.client.FieldError>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  desc `before` to klient w bazie teraz, żeby człowiek widział, co się zmieni.
+  property not contains(to_string(proposal_page(proposal, before, errors, who)), "<script")
+
+fn approvals_page(approvals: List<crm.proposal.Approval>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  property not contains(to_string(approvals_page(approvals, who)), "<script")

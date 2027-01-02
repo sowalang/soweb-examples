@@ -1,0 +1,7 @@
+fn read_command(args: List<String>) -> Command
+  match args
+    [] => return StartServer
+    ["delete-user", email] => return DeleteAccount(email: email)
+    ["user", email, "Viewer"] => return SaveAccount(email: email as Email or return UnknownCommand, role: accounts.person.Viewer)
+    ["user", email, "Editor"] => return SaveAccount(email: email as Email or return UnknownCommand, role: accounts.person.Editor)
+    _ => return UnknownCommand

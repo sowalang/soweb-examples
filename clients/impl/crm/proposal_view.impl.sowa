@@ -1,0 +1,100 @@
+fn list_page(proposals: List<crm.Proposal>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Propozycje od AI", who, proposals_content(proposals))
+
+fn proposal_page(proposal: crm.Proposal, before: crm.Client | crm.client.NoClient, errors: List<crm.client.FieldError>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page(action_title(proposal.action), who, proposal_content(proposal, before, errors, accounts.person.can_edit(who)))
+
+fn approvals_page(approvals: List<crm.proposal.Approval>, who: accounts.Person | accounts.login.LoggedOut) -> Html
+  return page("Zatwierdzone propozycje", who, approvals_content(approvals))
+
+fn proposals_content(proposals: List<crm.Proposal>) -> Html
+  items = proposals.map(p => html"
+    <li><a href="/proposals/{p.id}">{action_title(p.action)}</a></li>
+    ")
+  return html"
+    <ul>{items}</ul>
+    <p class="note">{proposals_note(len(proposals))}</p>
+    {back_link()}
+    "
+
+fn proposals_note(count: Int) -> String
+  if count == 0
+    return "Nic nie czeka na zatwierdzenie."
+  return "Żadna z tych zmian nie jest jeszcze zapisana."
+
+fn action_title(action: crm.client.Action) -> String
+  match action
+    crm.client.AddClient a    => return "Dodać klienta: " + a.data.name
+    crm.client.ChangeClient a => return "Zmienić klienta nr " + to_string(a.id) + ": " + a.data.name
+    crm.client.DeleteClient a => return "Usunąć klienta nr " + to_string(a.id)
+
+fn proposal_content(proposal: crm.Proposal, before: crm.Client | crm.client.NoClient, errors: List<crm.client.FieldError>, editor: Bool) -> Html
+  messages = errors.map(e => html"<p class='error'>{crm.client.error_message(e)}</p>")
+  return html"
+    <p class="note">Zaproponowało AI, które działa w imieniu: {proposal.proposed_by}</p>
+    {proposal_changes(proposal.action, before)}
+    {messages}
+    {proposal_buttons(proposal, before, editor)}
+    <p><a href="/proposals">Wróć do propozycji</a></p>
+    "
+
+fn proposal_changes(action: crm.client.Action, before: crm.Client | crm.client.NoClient) -> Html
+  old = client_form(before)
+  match action
+    crm.client.AddClient a    => return changes_table(old, data_form(a.data))
+    crm.client.ChangeClient a => return changes_table(old, data_form(a.data))
+    crm.client.DeleteClient   => return changes_table(old, crm.client.ClientForm(name: "", nip: "", email: ""))
+
+fn changes_table(old: crm.client.ClientForm, new: crm.client.ClientForm) -> Html
+  return html"
+    <table>
+      <thead><tr><th>Pole</th><th>Teraz</th><th>Po zatwierdzeniu</th></tr></thead>
+      <tbody>
+        {change_row("Nazwa", old.name, new.name)}
+        {change_row("NIP", old.nip, new.nip)}
+        {change_row("E-mail", old.email, new.email)}
+      </tbody>
+    </table>
+    "
+
+fn change_row(label: String, old: String, new: String) -> Html
+  if old == new
+    return html"<tr><td>{label}</td><td>{old}</td><td>{new}</td></tr>"
+  return html"<tr class='changed'><td>{label}</td><td>{old}</td><td>{new}</td></tr>"
+
+fn proposal_buttons(proposal: crm.Proposal, before: crm.Client | crm.client.NoClient, editor: Bool) -> Html
+  if not editor
+    return html"<p class='note'>Zatwierdza albo odrzuca osoba z rolą Editor.</p>"
+  reject_button = html"
+    <form method="post" action="/proposals/{proposal.id}/reject"><button class="danger">Odrzuć</button></form>
+    "
+  if before == crm.client.NoClient && not (proposal.action is crm.client.AddClient)
+    return html"<p class='error'>Tego klienta już nie ma, więc propozycję można tylko odrzucić.</p>{reject_button}"
+  return html"
+    <div class="search">
+      <form method="post" action="/proposals/{proposal.id}/approve"><button>Zatwierdź</button></form>
+      {reject_button}
+    </div>
+    "
+
+fn client_form(client: crm.Client | crm.client.NoClient) -> crm.client.ClientForm
+  match client
+    crm.Client c        => return crm.client.ClientForm(name: c.name, nip: c.nip, email: c.email)
+    crm.client.NoClient => return crm.client.ClientForm(name: "", nip: "", email: "")
+
+fn data_form(data: crm.client.ClientData) -> crm.client.ClientForm
+  return crm.client.ClientForm(name: data.name, nip: data.nip, email: data.email)
+
+fn approvals_content(approvals: List<crm.proposal.Approval>) -> Html
+  if approvals == []
+    return html"<p class='note'>Nikt jeszcze niczego nie zatwierdził.</p>{back_link()}"
+  rows = approvals.map(a => html"
+    <tr><td>{action_title(a.action)}</td><td>{a.proposed_by}</td><td>{a.approved_by}</td><td>{a.approved_at}</td></tr>
+    ")
+  return html"
+    <table>
+      <thead><tr><th>Zmiana</th><th>Zaproponowało AI osoby</th><th>Zatwierdził(a)</th><th>Kiedy</th></tr></thead>
+      <tbody>{rows}</tbody>
+    </table>
+    {back_link()}
+    "

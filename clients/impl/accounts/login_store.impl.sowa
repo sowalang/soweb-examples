@@ -1,0 +1,85 @@
+type PasswordRow
+  password_hash: String
+
+type Attempts
+  attempts: Int
+
+// Próba jest policzona, zanim program sprawdzi hasło, więc wiele prób naraz nie ominie limitu.
+// Dla adresu bez konta wszystko trwa tyle samo i tak samo się kończy.
+fn log_in(form: accounts.login.LoginForm, token: String, db: Tcp) -> accounts.login.Session | accounts.login.WrongLogin | accounts.login.TooManyLogins | StoreError
+  email = lower(trim(form.email)) as Email or return accounts.login.WrongLogin
+  if len(email) > 200 || len(form.password) > 200
+    return accounts.login.WrongLogin
+  found = try postgres.transaction([
+    postgres.Query(sql: count_attempt_sql(), values: [email]),
+    postgres.Query(sql: password_sql(), values: [email]),
+  ], db)
+  if try attempts(at(found, 0)) > 10
+    return accounts.login.TooManyLogins
+  hash = try saved_hash(at(found, 1))
+  if not password_matches(form.password, hash)
+    return accounts.login.WrongLogin
+  return try start_session(email, hash, token, db)
+
+fn log_out(session: String | NoField, db: Tcp) -> accounts.login.LoggedOut | StoreError
+  match session
+    NoField => return accounts.login.LoggedOut
+    String key =>
+      try postgres.query(end_session_sql(), [key], db)
+      return accounts.login.LoggedOut
+
+fn find_person(session: String | NoField, db: Tcp) -> accounts.Person | accounts.login.LoggedOut | StoreError
+  match session
+    NoField => return accounts.login.LoggedOut
+    String key =>
+      // Klucz to zawsze 32 znaki z `random.token()`, więc o inny tekst nie ma co pytać bazy.
+      if len(key) != 32
+        return accounts.login.LoggedOut
+      match postgres.json(try postgres.query(session_sql(), [key], db)) as List<accounts.Person> or return BadRow
+        [person] => return person
+        _        => return accounts.login.LoggedOut
+
+// Gdy ktoś w tej chwili zmienił hasło albo usunął konto, skrót już nie pasuje i sesja nie powstanie.
+// `for update` w zapytaniu czeka na koniec takiej zmiany. Bez niego baza porównałaby stary skrót.
+fn start_session(email: String, hash: String, token: String, db: Tcp) -> accounts.login.Session | accounts.login.WrongLogin | StoreError
+  started = try postgres.transaction([
+    postgres.Query(sql: start_session_sql(), values: [token, email, hash]),
+    postgres.Query(sql: forget_attempts_sql(), values: [email]),
+    postgres.Query(sql: old_sessions_sql(), values: []),
+  ], db)
+  match postgres.json(at(started, 0)) as List<accounts.Person> or return BadRow
+    [person] => return accounts.login.Session(key: token, person: person)
+    _        => return accounts.login.WrongLogin
+
+fn attempts(rows: postgres.Rows) -> Int | StoreError
+  match postgres.json(rows) as List<Attempts> or return BadRow
+    [row] => return row.attempts
+    _     => return BadRow
+
+// Bez konta skrót jest pusty, a `password_matches` liczy go tak samo długo.
+fn saved_hash(rows: postgres.Rows) -> String | StoreError
+  match postgres.json(rows) as List<PasswordRow> or return BadRow
+    [row] => return row.password_hash
+    _     => return ""
+
+fn password_sql() -> String
+  return "select password_hash from people where email = $1"
+
+// Liczy próby od pierwszej, a po 15 minutach zaczyna od nowa.
+fn count_attempt_sql() -> String
+  return "insert into login_attempts as a (email, attempts, since) values ($1, 1, now()) on conflict (email) do update set attempts = case when a.since < now() - interval '15 minutes' then 1 else a.attempts + 1 end, since = case when a.since < now() - interval '15 minutes' then now() else a.since end returning attempts"
+
+fn forget_attempts_sql() -> String
+  return "delete from login_attempts where email = $1 or since < now() - interval '15 minutes'"
+
+fn start_session_sql() -> String
+  return "with started as (insert into sessions (key_hash, person_id, expires_at) select sha256(convert_to($1, 'UTF8')), id, now() + interval '30 days' from people where email = $2 and password_hash = $3 for update returning person_id) select id, email, role from people where id = (select person_id from started)"
+
+fn old_sessions_sql() -> String
+  return "delete from sessions where expires_at < now()"
+
+fn end_session_sql() -> String
+  return "delete from sessions where key_hash = sha256(convert_to($1, 'UTF8'))"
+
+fn session_sql() -> String
+  return "select p.id, p.email, p.role from sessions s join people p on p.id = s.person_id where s.key_hash = sha256(convert_to($1, 'UTF8')) and s.expires_at > now()"

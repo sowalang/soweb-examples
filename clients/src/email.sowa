@@ -1,0 +1,3 @@
+desc Adres e-mail, ten sam typ dla klientów i kont.
+
+type Email = String(valid_email(value))

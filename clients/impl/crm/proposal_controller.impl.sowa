@@ -1,0 +1,52 @@
+fn get_proposals(person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  match crm.proposal_store.find_waiting(db)
+    List proposals => return Ok(body: crm.proposal_view.list_page(proposals, person))
+    StoreError e   => return broken(e, person, terminal)
+
+fn get_proposal(id: String, person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as crm.proposal.ProposalId or return not_found(person)
+  match proposal_html(number, [], person, db)
+    Html html               => return Ok(body: html)
+    crm.proposal.NoProposal => return not_found(person)
+    StoreError e            => return broken(e, person, terminal)
+
+fn get_approvals(person: accounts.Person, db: Tcp, terminal: Terminal) -> Response
+  match crm.proposal_store.find_approved(db)
+    List approved => return Ok(body: crm.proposal_view.approvals_page(approved, person))
+    StoreError e  => return broken(e, person, terminal)
+
+// Nieudana akcja wraca na ekran propozycji z powodem, a człowiek może ją odrzucić.
+fn post_approve(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as crm.proposal.ProposalId or return not_found(editor)
+  match crm.proposal_store.approve(number, editor, db)
+    crm.Client              => return Redirect(to: "/proposals", cookies: request.cookies)
+    crm.proposal.NoProposal => return not_found(editor)
+    crm.client.NoClient     => return unapproved(number, [], editor, db, terminal)
+    crm.client.NipTaken     => return unapproved(number, [crm.client.NipTaken], editor, db, terminal)
+    StoreError e            => return broken(e, editor, terminal)
+
+fn post_reject(id: String, request: Request, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  number = parse_int(id) as crm.proposal.ProposalId or return not_found(editor)
+  match crm.proposal_store.reject(number, db)
+    crm.Proposal            => return Redirect(to: "/proposals", cookies: request.cookies)
+    crm.proposal.NoProposal => return not_found(editor)
+    StoreError e            => return broken(e, editor, terminal)
+
+fn unapproved(id: crm.proposal.ProposalId, errors: List<crm.client.FieldError>, editor: accounts.person.Approver, db: Tcp, terminal: Terminal) -> Response
+  match proposal_html(id, errors, editor, db)
+    Html html               => return BadRequest(body: html)
+    crm.proposal.NoProposal => return not_found(editor)
+    StoreError e            => return broken(e, editor, terminal)
+
+fn proposal_html(id: crm.proposal.ProposalId, errors: List<crm.client.FieldError>, person: accounts.Person, db: Tcp) -> Html | crm.proposal.NoProposal | StoreError
+  proposal = try crm.proposal_store.find(id, db)
+  match client_before(proposal.action, db)
+    crm.Client c        => return crm.proposal_view.proposal_page(proposal, c, errors, person)
+    crm.client.NoClient => return crm.proposal_view.proposal_page(proposal, crm.client.NoClient, errors, person)
+    StoreError e        => return e
+
+fn client_before(action: crm.client.Action, db: Tcp) -> crm.Client | crm.client.NoClient | StoreError
+  match action
+    crm.client.AddClient      => return crm.client.NoClient
+    crm.client.ChangeClient a => return crm.client_store.find(a.id, db)
+    crm.client.DeleteClient a => return crm.client_store.find(a.id, db)
